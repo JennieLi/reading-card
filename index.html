@@ -169,27 +169,45 @@
 
     <!-- 内容输入区 -->
     <section class="bg-white rounded-2xl border border-stone-200/90 p-4 shadow-2xs space-y-3.5">
-      <!-- 原文摘录 + 智能粘贴 + 本地拍照/相册识字按钮 -->
+      <!-- 原文摘录 + 智能粘贴 + 统一拍照/相册识字按钮 -->
       <div>
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <label for="inputQuote" class="text-xs font-medium text-stone-600">原文摘录</label>
           <div class="flex items-center gap-1.5">
             <button type="button" id="btnPasteQuote" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-stone-700 bg-stone-100 border border-stone-200/90 rounded-lg active:scale-95 transition">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 0 012 2" />
               </svg>
               <span>智能粘贴</span>
             </button>
+
+            <!-- 全平台统一单按钮：iOS 调用原生三合一菜单，Android 弹出「拍照 / 从相册选择」底部子菜单 -->
             <div class="relative inline-flex items-center">
-              <button type="button" id="btnOcrLabel" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-amber-900 bg-amber-50 border border-amber-200/80 rounded-lg active:scale-95 transition">
+              <button type="button" id="btnImagePickerUnified" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-amber-900 bg-amber-50 border border-amber-200/80 rounded-lg active:scale-95 transition">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
                   <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
-                <span>拍照/相册识字</span>
+                <span id="singleImageBtnLabel">拍照 / 相册</span>
               </button>
-              <input id="inputOcrFile" type="file" accept="image/*" aria-label="拍照或从相册选择图片识字" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+              <input id="inputOcrUnified" type="file" accept="image/*" aria-label="拍照或从相册选图识字" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
             </div>
+          </div>
+        </div>
+
+        <!-- 识字语言预设栏（避免中英文词库混用导致乱码） -->
+        <div class="flex items-center justify-between gap-2 mb-2 px-2.5 py-1.5 rounded-lg bg-stone-50 border border-stone-200/70">
+          <span class="text-[11px] text-stone-500">识字语言：</span>
+          <div class="inline-flex items-center gap-1">
+            <button type="button" data-ocr-lang="chi_sim+eng" data-lang-scope="form" class="ocr-lang-btn px-2 py-0.5 text-[11px] rounded-md font-medium transition bg-[#2A201A] text-white">
+              中文
+            </button>
+            <button type="button" data-ocr-lang="eng" data-lang-scope="form" class="ocr-lang-btn px-2 py-0.5 text-[11px] rounded-md font-medium transition text-stone-600 hover:bg-stone-200/60">
+              English
+            </button>
+            <button type="button" data-ocr-lang="nld" data-lang-scope="form" class="ocr-lang-btn px-2 py-0.5 text-[11px] rounded-md font-medium transition text-stone-600 hover:bg-stone-200/60">
+              Nederlands
+            </button>
           </div>
         </div>
 
@@ -257,6 +275,37 @@
 
   </main>
 
+  <!-- Android 专属底部子菜单（点击「拍照 / 相册」后弹出两个子选项，保持主界面简洁统一） -->
+  <div id="androidPickerSheet" class="hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/45 backdrop-blur-[1px]" style="padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));">
+    <div id="androidSheetBackdrop" class="flex-1"></div>
+    <div class="w-full max-w-xl mx-auto px-3 space-y-2">
+      <div class="bg-white/95 rounded-2xl overflow-hidden shadow-xl divide-y divide-stone-200/80">
+        <!-- 子选项 1：拍照 -->
+        <div class="relative flex items-center justify-center gap-2 py-3.5 px-4 text-[15px] font-medium text-stone-900 active:bg-stone-100 transition">
+          <svg class="w-4 h-4 text-amber-800" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span>拍照</span>
+          <input id="inputOcrCamera" type="file" accept="image/*" capture="environment" aria-label="直接拍照识字" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+        </div>
+
+        <!-- 子选项 2：从相册选择 -->
+        <div class="relative flex items-center justify-center gap-2 py-3.5 px-4 text-[15px] font-medium text-stone-900 active:bg-stone-100 transition">
+          <svg class="w-4 h-4 text-stone-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span>从相册选择</span>
+          <input id="inputOcrGallery" type="file" accept="image/*" aria-label="从相册选图识字" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+        </div>
+      </div>
+
+      <button id="btnAndroidSheetCancel" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-white text-[15px] font-semibold text-stone-600 shadow-lg active:bg-stone-100 transition">
+        取消
+      </button>
+    </div>
+  </div>
+
   <!-- 图片框选裁剪弹窗（识字前只框选文字区域，避开插画与页边） -->
   <div id="ocrCropModal" class="hidden fixed inset-0 z-50 bg-stone-950/95 text-white flex flex-col select-none" style="padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);">
     <!-- 顶部栏：取消 + 识别语言切换 + 识别全图 -->
@@ -267,11 +316,14 @@
 
       <!-- 识字语言切换 -->
       <div class="inline-flex items-center p-0.5 rounded-lg bg-white/10 border border-white/10 text-xs">
-        <button type="button" data-ocr-lang="chi_sim+eng" class="ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition bg-amber-100 text-stone-900">
-          中英混合
+        <button type="button" data-ocr-lang="chi_sim+eng" data-lang-scope="modal" class="ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition bg-amber-100 text-stone-900">
+          中文
         </button>
-        <button type="button" data-ocr-lang="nld+eng" class="ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition text-stone-300">
-          外文 (荷/英)
+        <button type="button" data-ocr-lang="eng" data-lang-scope="modal" class="ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition text-stone-300">
+          English
+        </button>
+        <button type="button" data-ocr-lang="nld" data-lang-scope="modal" class="ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition text-stone-300">
+          Nederlands
         </button>
       </div>
 
@@ -333,7 +385,7 @@
 
     <!-- 底部提示与确认按钮 -->
     <div class="px-4 pt-2 pb-4 border-t border-white/10 space-y-2.5 shrink-0">
-      <p class="text-center text-xs text-stone-300">拖动白框只框住文字段落（避开插画与花边），外文书请点上方「外文 (荷/英)」</p>
+      <p class="text-center text-xs text-stone-300">拖动白框只框住文字段落，并在上方选对语言（中文 / English / Nederlands）</p>
       <button id="btnCropConfirm" type="button" class="w-full py-3 px-4 rounded-xl bg-amber-100 text-stone-900 font-semibold text-sm active:scale-[0.99] transition">
         确认框选并识字
       </button>
@@ -442,7 +494,14 @@
         recentBooksRow: document.getElementById('recentBooksRow'),
         recentBooksList: document.getElementById('recentBooksList'),
         btnPasteQuote: document.getElementById('btnPasteQuote'),
-        inputOcrFile: document.getElementById('inputOcrFile'),
+        btnImagePickerUnified: document.getElementById('btnImagePickerUnified'),
+        singleImageBtnLabel: document.getElementById('singleImageBtnLabel'),
+        inputOcrUnified: document.getElementById('inputOcrUnified'),
+        androidPickerSheet: document.getElementById('androidPickerSheet'),
+        androidSheetBackdrop: document.getElementById('androidSheetBackdrop'),
+        btnAndroidSheetCancel: document.getElementById('btnAndroidSheetCancel'),
+        inputOcrCamera: document.getElementById('inputOcrCamera'),
+        inputOcrGallery: document.getElementById('inputOcrGallery'),
         ocrStatusBox: document.getElementById('ocrStatusBox'),
         ocrStatusText: document.getElementById('ocrStatusText'),
         ocrProgressPct: document.getElementById('ocrProgressPct'),
@@ -462,70 +521,106 @@
         btnCropFullImage: document.getElementById('btnCropFullImage'),
         btnCropConfirm: document.getElementById('btnCropConfirm'),
         ocrLangBtns: document.querySelectorAll('.ocr-lang-btn'),
-        toastBanner: document.getElementById('toastBanner'),
-        toastText: document.getElementById('toastText'),
         themeBtns: document.querySelectorAll('.theme-btn'),
         fontBtns: document.querySelectorAll('.font-btn'),
-        sizeBtns: document.querySelectorAll('.size-btn')
+        sizeBtns: document.querySelectorAll('.size-btn'),
+        toastBanner: document.getElementById('toastBanner'),
+        toastText: document.getElementById('toastText')
       };
+
+      const ua = navigator.userAgent || '';
+      const isAndroid = /Android/i.test(ua);
+      const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
       let ocrLang = 'chi_sim+eng';
       try {
         const savedLang = localStorage.getItem(OCR_LANG_KEY);
-        if (savedLang === 'chi_sim+eng' || savedLang === 'nld+eng') {
+        if (savedLang === 'chi_sim+eng' || savedLang === 'eng' || savedLang === 'nld') {
           ocrLang = savedLang;
+        } else if (savedLang === 'nld+eng') {
+          ocrLang = 'nld';
         }
       } catch (e) {}
 
       const cropState = {
-        img: null,
         objectUrl: null,
+        img: null,
         box: { x: 0.08, y: 0.32, w: 0.84, h: 0.36 },
-        dragging: null,
-        startX: 0,
-        startY: 0,
-        startBox: null
+        dragging: null
       };
 
       function showToast(msg) {
-        if (!els.toastBanner || !els.toastText) return;
         els.toastText.textContent = msg;
         els.toastBanner.classList.remove('opacity-0');
         els.toastBanner.classList.add('opacity-100');
-        clearTimeout(toastTimer);
+        if (toastTimer) clearTimeout(toastTimer);
         toastTimer = setTimeout(() => {
           els.toastBanner.classList.remove('opacity-100');
           els.toastBanner.classList.add('opacity-0');
-        }, 2400);
+        }, 2200);
+      }
+
+      // 全平台保持统一的单个「拍照 / 相册」按钮：
+      // iOS 直接使用原生三合一选单；Android 隐藏原生直跳 input，改为弹出「拍照 / 从相册选择」底部子菜单
+      function initPlatformImageButton() {
+        if (isAndroid) {
+          els.inputOcrUnified.classList.add('hidden');
+          els.singleImageBtnLabel.textContent = '拍照 / 相册';
+        } else {
+          els.inputOcrUnified.classList.remove('hidden');
+          els.singleImageBtnLabel.textContent = isIOS ? '拍照 / 相册' : '上传图片';
+        }
+      }
+
+      function openAndroidPickerSheet() {
+        els.androidPickerSheet.classList.remove('hidden');
+      }
+
+      function closeAndroidPickerSheet() {
+        els.androidPickerSheet.classList.add('hidden');
       }
 
       function initPwaSupport() {
         try {
-          const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-            <rect width="512" height="512" rx="112" fill="#F5EFE6"/>
-            <rect x="36" y="36" width="440" height="440" rx="84" fill="none" stroke="#C8B7A2" stroke-width="10"/>
-            <text x="256" y="365" text-anchor="middle" font-family="Georgia, serif" font-weight="bold" font-size="340" fill="#2C221E">“</text>
-          </svg>`;
-          const iconUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-          const iconLink = document.getElementById('appleTouchIcon');
-          if (iconLink) iconLink.href = iconUri;
+          const iconCanvas = document.createElement('canvas');
+          iconCanvas.width = 512;
+          iconCanvas.height = 512;
+          const ctx = iconCanvas.getContext('2d');
+          ctx.fillStyle = '#F5EFE6';
+          ctx.fillRect(0, 0, 512, 512);
+          ctx.strokeStyle = '#D6C7B2';
+          ctx.lineWidth = 10;
+          ctx.strokeRect(36, 36, 440, 440);
+          ctx.fillStyle = '#2C221E';
+          ctx.font = 'bold 260px Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('“', 256, 290);
 
-          const manifest = {
+          const iconDataUrl = iconCanvas.toDataURL('image/png');
+          const touchIcon = document.getElementById('appleTouchIcon');
+          if (touchIcon) touchIcon.href = iconDataUrl;
+
+          const manifestObj = {
             name: '阅读摘录卡片',
             short_name: '阅读卡片',
-            start_url: './',
+            start_url: '.',
             display: 'standalone',
             background_color: '#F7F6F2',
             theme_color: '#F7F6F2',
             icons: [
-              { src: iconUri, sizes: '512x512', type: 'image/svg+xml' }
+              {
+                src: iconDataUrl,
+                sizes: '512x512',
+                type: 'image/png'
+              }
             ]
           };
-          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
           const manifestLink = document.getElementById('appManifest');
-          if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
+          if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
         } catch (e) {
-          console.warn('PWA 配置初始化跳过:', e);
+          console.warn('PWA icon init skipped:', e);
         }
       }
 
@@ -537,7 +632,7 @@
             state = { ...DEFAULT_STATE, ...parsed };
           }
         } catch (e) {
-          state = { ...DEFAULT_STATE };
+          console.warn('读取本地草稿失败:', e);
         }
       }
 
@@ -545,15 +640,66 @@
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (e) {
-          console.warn('保存草稿失败:', e);
+          console.warn('保存本地草稿失败:', e);
         }
+      }
+
+      function getRecentBooks() {
+        try {
+          const raw = localStorage.getItem(RECENT_BOOKS_KEY);
+          const list = raw ? JSON.parse(raw) : [];
+          return Array.isArray(list) ? list : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function recordRecentBook(source, author) {
+        const cleanSource = (source || '').trim().replace(/^[《「『]+|[》」』]+$/g, '');
+        const cleanAuthor = (author || '').trim();
+        if (!cleanSource && !cleanAuthor) return;
+
+        try {
+          const list = getRecentBooks().filter(item => !(item.source === cleanSource && item.author === cleanAuthor));
+          list.unshift({ source: cleanSource, author: cleanAuthor });
+          localStorage.setItem(RECENT_BOOKS_KEY, JSON.stringify(list.slice(0, 6)));
+          renderRecentBooks();
+        } catch (e) {}
+      }
+
+      function renderRecentBooks() {
+        const list = getRecentBooks();
+        if (!list.length) {
+          els.recentBooksRow.classList.add('hidden');
+          return;
+        }
+        els.recentBooksRow.classList.remove('hidden');
+        els.recentBooksList.innerHTML = '';
+
+        list.forEach(item => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'px-2 py-0.5 text-[11px] rounded-md bg-stone-100 hover:bg-stone-200/80 text-stone-600 border border-stone-200/80 transition truncate max-w-[180px]';
+          const label = item.source ? `《${item.source}》` : item.author;
+          btn.textContent = label;
+          btn.title = [item.source, item.author].filter(Boolean).join(' · ');
+          btn.addEventListener('click', () => {
+            state.source = item.source;
+            state.author = item.author;
+            syncFormInputs();
+            saveState();
+            renderPreview();
+            showToast('已填入书目信息');
+          });
+          els.recentBooksList.appendChild(btn);
+        });
       }
 
       function formatBookTitle(raw) {
         const trimmed = (raw || '').trim();
         if (!trimmed) return '';
         if (trimmed.startsWith('《') && trimmed.endsWith('》')) return trimmed;
-        return `《${trimmed.replace(/^《|》$/g, '')}》`;
+        return `《${trimmed}》`;
       }
 
       function syncFormInputs() {
@@ -579,17 +725,13 @@
         }
 
         const fontClass = state.font === 'sans' ? 'font-card-sans' : 'font-card-serif';
-        const trimmedQuote = state.quote.trim();
-
         els.previewQuote.className = `${fontClass} ${sizeCfg.previewQuoteClass} tracking-[0.02em] whitespace-pre-wrap break-words focus:outline-none min-h-[3em]`;
-        els.previewQuote.style.color = trimmedQuote ? theme.text : theme.muted;
-        els.previewQuote.style.opacity = '1';
 
         if (document.activeElement !== els.previewQuote) {
-          els.previewQuote.textContent = trimmedQuote ? state.quote : '';
+          els.previewQuote.textContent = state.quote;
         }
 
-        const trimmedNote = state.note.trim();
+        const trimmedNote = (state.note || '').trim();
         if (trimmedNote) {
           els.previewNoteBlock.classList.remove('hidden');
           els.previewNoteBlock.style.borderColor = theme.divider;
@@ -600,7 +742,7 @@
         }
 
         const formattedSource = formatBookTitle(state.source);
-        const trimmedAuthor = state.author.trim();
+        const trimmedAuthor = (state.author || '').trim();
         if (formattedSource || trimmedAuthor) {
           els.previewFooter.classList.remove('hidden');
           els.previewFooter.style.color = theme.muted;
@@ -621,74 +763,55 @@
         });
       }
 
-      function parseWeChatReadText(rawText) {
-        let text = (rawText || '').replace(/\r\n/g, '\n').trim();
-        let extractedSource = '';
-        let extractedAuthor = '';
-        let extractedNote = '';
-        let isWeChatRead = false;
+      // 智能识别微信读书复制格式（摘录、想法、笔记导出）
+      function parseWeReadText(rawText) {
+        const text = (rawText || '').replace(/\r\n/g, '\n').trim();
+        if (!text) return null;
 
-        // 1. 识别微信读书「目录 -> 笔记 -> 导出 -> 复制到剪贴板」格式
-        const exportHeaderRegex = /^《([^》]+)》\s*\n+([^\n]+)\n+\d+\s*个笔记[\s\S]*?◆\s*原文[:：]?\s*\n+([\s\S]+)$/;
-        const exportMatch = text.match(exportHeaderRegex);
-        if (exportMatch) {
-          isWeChatRead = true;
-          extractedSource = (exportMatch[1] || '').trim();
-          extractedAuthor = (exportMatch[2] || '').trim();
-          text = (exportMatch[3] || '').trim();
+        let quote = text;
+        let note = '';
+        let source = '';
+        let author = '';
+        let matched = false;
+
+        // 1. 匹配末尾：—— 来自《书名》作者 或 -- 来自《书名》
+        const footerMatch = quote.match(/\n+\s*(?:——|--|—)\s*(?:来自|摘自)?\s*《([^》]+)》\s*([^\n]*)$/);
+        if (footerMatch) {
+          matched = true;
+          source = footerMatch[1].trim();
+          author = (footerMatch[2] || '').trim();
+          quote = quote.slice(0, footerMatch.index).trim();
         }
 
-        // 2. 识别单条分享/想法复制末尾的「—— 来自《书名》作者」
-        const bookAttrRegex = /\n+\s*[—\-－]{1,4}\s*来自\s*《([^》]+)》\s*([^\n]*)\s*$/;
-        const bookMatch = text.match(bookAttrRegex);
-        if (bookMatch) {
-          isWeChatRead = true;
-          extractedSource = (bookMatch[1] || '').trim();
-          extractedAuthor = (bookMatch[2] || '').trim();
-          text = text.slice(0, bookMatch.index).trim();
+        // 2. 匹配微信读书“写想法”或“笔记导出”格式：◆ 想法 / ◆ 原文
+        const ideaBlockMatch = quote.match(/◆\s*想法[：:]\s*([\s\S]*?)\n+◆\s*原文[：:]\s*([\s\S]*)$/);
+        if (ideaBlockMatch) {
+          matched = true;
+          note = ideaBlockMatch[1].trim();
+          quote = ideaBlockMatch[2].trim();
         } else {
-          const plainAttrRegex = /\n+\s*[—\-－]{1,4}\s*来自\s+([^\n]+)\s*$/;
-          const plainMatch = text.match(plainAttrRegex);
-          if (plainMatch) {
-            isWeChatRead = true;
-            extractedSource = (plainMatch[1] || '').trim();
-            text = text.slice(0, plainMatch.index).trim();
+          const origBlockMatch = quote.match(/◆\s*原文[：:]\s*([\s\S]*)$/);
+          if (origBlockMatch) {
+            matched = true;
+            quote = origBlockMatch[1].trim();
           }
         }
 
-        // 3. 识别想法 + 「◆ 原文」结构
-        const originSplitRegex = /\n*\s*◆\s*原文[:：]?\s*\n*/;
-        if (originSplitRegex.test(text)) {
-          const parts = text.split(originSplitRegex);
-          if (parts.length >= 2) {
-            isWeChatRead = true;
-            if (!extractedNote) extractedNote = parts[0].trim();
-            text = parts.slice(1).join('\n').trim();
-          }
-        } else {
-          const inlineNoteRegex = /\n+\s*(?:想法|批注)[:：]\s*([^\n]+)\s*$/;
-          const noteMatch = text.match(inlineNoteRegex);
-          if (noteMatch && isWeChatRead) {
-            extractedNote = (noteMatch[1] || '').trim();
-            text = text.slice(0, noteMatch.index).trim();
-          }
+        // 3. 去除首尾包裹的装饰引号
+        if ((quote.startsWith('“') && quote.endsWith('”')) || (quote.startsWith('「') && quote.endsWith('」'))) {
+          quote = quote.slice(1, -1).trim();
         }
 
-        return {
-          quote: text,
-          note: extractedNote,
-          source: extractedSource,
-          author: extractedAuthor,
-          isWeChatRead
-        };
+        return { quote, note, source, author, matched };
       }
 
-      function applySmartText(rawText) {
-        const parsed = parseWeChatReadText(rawText);
-        if (!parsed.quote && !parsed.note) {
-          showToast('剪贴板里没有可用文字');
+      function applySmartPasteText(rawText) {
+        const parsed = parseWeReadText(rawText);
+        if (!parsed || !parsed.quote) {
+          showToast('剪贴板里没有检测到文字');
           return;
         }
+
         state.quote = parsed.quote;
         if (parsed.note) state.note = parsed.note;
         if (parsed.source) state.source = parsed.source;
@@ -697,106 +820,24 @@
         syncFormInputs();
         saveState();
         renderPreview();
-
-        if (parsed.isWeChatRead && (parsed.source || parsed.author)) {
-          showToast('已自动识别并拆分书名与作者');
-        } else {
-          showToast('已填入摘录内容');
+        if (parsed.source || parsed.author) {
+          recordRecentBook(parsed.source, parsed.author);
         }
-      }
-
-      function getRecentBooks() {
-        try {
-          const raw = localStorage.getItem(RECENT_BOOKS_KEY);
-          const list = raw ? JSON.parse(raw) : [];
-          return Array.isArray(list) ? list : [];
-        } catch (e) {
-          return [];
-        }
-      }
-
-      function saveRecentBook(source, author) {
-        const cleanSource = (source || '').trim().replace(/^《|》$/g, '');
-        const cleanAuthor = (author || '').trim();
-        if (!cleanSource && !cleanAuthor) return;
-
-        try {
-          let list = getRecentBooks().filter(
-            item => !(item.source === cleanSource && item.author === cleanAuthor)
-          );
-          list.unshift({ source: cleanSource, author: cleanAuthor });
-          list = list.slice(0, 5);
-          localStorage.setItem(RECENT_BOOKS_KEY, JSON.stringify(list));
-          renderRecentBooks();
-        } catch (e) {
-          console.warn('保存最近书目失败:', e);
-        }
-      }
-
-      function removeRecentBook(index) {
-        try {
-          const list = getRecentBooks();
-          list.splice(index, 1);
-          localStorage.setItem(RECENT_BOOKS_KEY, JSON.stringify(list));
-          renderRecentBooks();
-        } catch (e) {
-          console.warn('删除最近书目失败:', e);
-        }
-      }
-
-      function renderRecentBooks() {
-        const list = getRecentBooks();
-        if (!list.length) {
-          els.recentBooksRow.classList.add('hidden');
-          els.recentBooksList.innerHTML = '';
-          return;
-        }
-        els.recentBooksRow.classList.remove('hidden');
-        els.recentBooksList.innerHTML = '';
-
-        list.forEach((item, idx) => {
-          const chip = document.createElement('div');
-          chip.className = 'inline-flex items-center rounded-lg border border-stone-200 bg-stone-50 text-xs text-stone-700 overflow-hidden';
-
-          const applyBtn = document.createElement('button');
-          applyBtn.type = 'button';
-          applyBtn.className = 'px-2 py-1 hover:bg-stone-100 active:bg-stone-200 transition truncate max-w-[180px]';
-          const labelParts = [];
-          if (item.source) labelParts.push(`《${item.source}》`);
-          if (item.author) labelParts.push(item.author);
-          applyBtn.textContent = labelParts.join(' · ');
-          applyBtn.addEventListener('click', () => {
-            state.source = item.source;
-            state.author = item.author;
-            syncFormInputs();
-            saveState();
-            renderPreview();
-            showToast('已填入书名与作者');
-          });
-
-          const delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.ariaLabel = '删除此书目';
-          delBtn.className = 'px-1.5 py-1 text-stone-400 hover:text-stone-700 border-l border-stone-200/70';
-          delBtn.textContent = '×';
-          delBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            removeRecentBook(idx);
-          });
-
-          chip.appendChild(applyBtn);
-          chip.appendChild(delBtn);
-          els.recentBooksList.appendChild(chip);
-        });
+        showToast(parsed.matched ? '已自动拆分微信读书书名与正文' : '已粘贴摘录内容');
       }
 
       function updateOcrLangUI() {
         els.ocrLangBtns.forEach(btn => {
           const isActive = btn.dataset.ocrLang === ocrLang;
-          if (isActive) {
-            btn.className = 'ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition bg-amber-100 text-stone-900';
+          const scope = btn.dataset.langScope;
+          if (scope === 'form') {
+            btn.className = isActive
+              ? 'ocr-lang-btn px-2 py-0.5 text-[11px] rounded-md font-medium transition bg-[#2A201A] text-white'
+              : 'ocr-lang-btn px-2 py-0.5 text-[11px] rounded-md font-medium transition text-stone-600 hover:bg-stone-200/60';
           } else {
-            btn.className = 'ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition text-stone-300';
+            btn.className = isActive
+              ? 'ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition bg-amber-100 text-stone-900'
+              : 'ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition text-stone-300';
           }
         });
       }
@@ -809,14 +850,25 @@
         els.cropBox.style.height = `${(h * 100).toFixed(2)}%`;
       }
 
+      function resetFileInputs() {
+        if (els.inputOcrUnified) els.inputOcrUnified.value = '';
+        if (els.inputOcrCamera) els.inputOcrCamera.value = '';
+        if (els.inputOcrGallery) els.inputOcrGallery.value = '';
+      }
+
       function openCropModal(file) {
         if (!file) return;
+        if (cropState.objectUrl) {
+          URL.revokeObjectURL(cropState.objectUrl);
+          cropState.objectUrl = null;
+        }
         const objectUrl = URL.createObjectURL(file);
+        cropState.objectUrl = objectUrl;
+
         const img = new Image();
         img.onload = () => {
           cropState.img = img;
-          cropState.objectUrl = objectUrl;
-          cropState.box = { x: 0.08, y: 0.32, w: 0.84, h: 0.36 };
+          cropState.box = { x: 0.08, y: 0.30, w: 0.84, h: 0.38 };
           els.cropPreviewImg.src = objectUrl;
           updateOcrLangUI();
           renderCropBox();
@@ -824,8 +876,9 @@
         };
         img.onerror = () => {
           URL.revokeObjectURL(objectUrl);
+          cropState.objectUrl = null;
           showToast('无法读取该图片，请重试');
-          els.inputOcrFile.value = '';
+          resetFileInputs();
         };
         img.src = objectUrl;
       }
@@ -838,7 +891,7 @@
         }
         cropState.img = null;
         cropState.dragging = null;
-        els.inputOcrFile.value = '';
+        resetFileInputs();
       }
 
       function enhanceAndCropImage(img, box) {
@@ -850,12 +903,12 @@
         const sw = Math.max(16, Math.min(natW - sx, Math.round(box.w * natW)));
         const sh = Math.max(16, Math.min(natH - sy, Math.round(box.h * natH)));
 
-        // 小字区域适当放大到至少 1200px 宽，提升 Tesseract 识别精度
+        // 小字区域适当放大到约 1400px 宽，提升拉丁字母与笔画细节识别率
         let scale = 1;
-        if (sw < 1200) {
-          scale = Math.min(2.2, 1200 / sw);
-        } else if (sw > 2000) {
-          scale = 2000 / sw;
+        if (sw < 1400) {
+          scale = Math.min(2.4, 1400 / sw);
+        } else if (sw > 2200) {
+          scale = 2200 / sw;
         }
         const targetW = Math.round(sw * scale);
         const targetH = Math.round(sh * scale);
@@ -868,7 +921,7 @@
         ctx.fillRect(0, 0, targetW, targetH);
         ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
 
-        // 灰度化 + 自动色阶增强（消除纸张阴影、提高文字对比度）
+        // 基于纸张背景色与墨迹色阶的柔和归一化增强
         try {
           const imgData = ctx.getImageData(0, 0, targetW, targetH);
           const data = imgData.data;
@@ -880,37 +933,40 @@
             hist[lum]++;
           }
 
-          let low = 0;
-          let high = 255;
+          let inkLum = 0;
+          let bgLum = 255;
           let acc = 0;
-          const lowCut = pixelCount * 0.02;
-          const highCut = pixelCount * 0.80;
+          const inkCut = pixelCount * 0.01;
+          const bgCut = pixelCount * 0.72;
 
           for (let v = 0; v < 256; v++) {
             acc += hist[v];
-            if (acc >= lowCut) {
-              low = v;
+            if (acc >= inkCut) {
+              inkLum = v;
               break;
             }
           }
           acc = 0;
           for (let v = 0; v < 256; v++) {
             acc += hist[v];
-            if (acc >= highCut) {
-              high = v;
+            if (acc >= bgCut) {
+              bgLum = v;
               break;
             }
           }
 
-          const span = Math.max(30, high - low);
+          const blackPoint = Math.max(0, Math.round(inkLum * 0.88));
+          const whitePoint = Math.min(255, Math.max(blackPoint + 35, Math.round(bgLum * 0.96)));
+          const span = whitePoint - blackPoint;
+
           for (let i = 0; i < data.length; i += 4) {
             const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-            let stretched = Math.round(((lum - low) / span) * 255);
-            if (stretched < 0) stretched = 0;
-            if (stretched > 255) stretched = 255;
-            data[i] = stretched;
-            data[i + 1] = stretched;
-            data[i + 2] = stretched;
+            let norm = Math.round(((lum - blackPoint) / span) * 255);
+            if (norm < 0) norm = 0;
+            if (norm > 255) norm = 255;
+            data[i] = norm;
+            data[i + 1] = norm;
+            data[i + 2] = norm;
           }
           ctx.putImageData(imgData, 0, 0);
         } catch (e) {
@@ -941,9 +997,8 @@
               const t = (line.text || '').trim();
               if (!t) return false;
               const conf = typeof line.confidence === 'number' ? line.confidence : 80;
-              if (conf < 42) return false;
-              // 过滤只含标点符号、不含任何中英文/数字的噪点行
-              if (!/[\u4e00-\u9fa5A-Za-z0-9]/.test(t)) return false;
+              if (conf < 35) return false;
+              if (!/[\u4e00-\u9fa5A-Za-z0-9À-ÿ]/.test(t)) return false;
               return true;
             })
             .map(line => (line.text || '').trim());
@@ -952,11 +1007,11 @@
           raw = (result && result.data && result.data.text) ? result.data.text : '';
         }
 
-        if (lang === 'nld+eng') {
-          // 外文段落：清理行尾孤立杂音符号，并将同一段内的软换行合并为顺畅句子
+        if (lang === 'eng' || lang === 'nld') {
           return raw
-            .replace(/[ \t]+[|<>«»\\\/&]+\s*$/gm, '')
-            .replace(/([a-zA-ZéèëêïîöôüûàáäâçñÉÈËÊÏÎÖÔÜÛÀÁÄÂÇÑ,;])\n+(?=[a-zà-ÿ])/g, '$1 ')
+            .replace(/[ \t]+[|<>«»\\\/]+\s*$/gm, '')
+            .replace(/([A-Za-zÀ-ÿ,;])\n+(?=[a-zà-ÿ])/g, '$1 ')
+            .replace(/[ \t]{2,}/g, ' ')
             .replace(/\n{3,}/g, '\n\n')
             .trim();
         }
@@ -975,20 +1030,24 @@
         const targetBox = useFullImage ? { x: 0, y: 0, w: 1, h: 1 } : { ...cropState.box };
         const selectedLang = ocrLang;
 
+        const langLabels = {
+          'chi_sim+eng': '中文',
+          eng: 'English',
+          nld: 'Nederlands'
+        };
+
         const dataUrl = enhanceAndCropImage(img, targetBox);
         closeCropModal();
 
         els.ocrStatusBox.classList.remove('hidden');
-        els.ocrStatusText.textContent = selectedLang === 'nld+eng'
-          ? '正在加载外文识字引擎...'
-          : '正在准备本地识字引擎...';
+        els.ocrStatusText.textContent = `正在加载 ${langLabels[selectedLang] || ''} 识字词库...`;
         els.ocrProgressPct.textContent = '5%';
 
+        let worker = null;
         try {
           const Tesseract = await ensureTesseractLoaded();
 
-          els.ocrStatusText.textContent = '正在识别框选区域的文字...';
-          const result = await Tesseract.recognize(dataUrl, selectedLang, {
+          worker = await Tesseract.createWorker(selectedLang, 1, {
             logger: (m) => {
               if (m.status === 'recognizing text' && typeof m.progress === 'number') {
                 const pct = Math.max(10, Math.min(99, Math.round(m.progress * 100)));
@@ -996,6 +1055,14 @@
               }
             }
           });
+
+          await worker.setParameters({
+            tessedit_pageseg_mode: useFullImage ? '3' : '6',
+            preserve_interword_spaces: '1'
+          });
+
+          els.ocrStatusText.textContent = `正在识别 (${langLabels[selectedLang] || ''})...`;
+          const result = await worker.recognize(dataUrl);
 
           els.ocrProgressPct.textContent = '100%';
           const extracted = cleanExtractedOcrText(result, selectedLang);
@@ -1019,36 +1086,58 @@
           console.error(err);
           showToast(err.message || '识字失败，请稍后重试');
         } finally {
+          if (worker) {
+            try {
+              await worker.terminate();
+            } catch (e) {}
+          }
           setTimeout(() => {
             els.ocrStatusBox.classList.add('hidden');
           }, 800);
         }
       }
 
+      // 混合中英文断行计算（避免英文单词被截断）
       function wrapMixedText(ctx, text, maxWidth) {
-        const paragraphs = text.split(/\r?\n/);
+        const paragraphs = (text || '').split('\n');
         const lines = [];
 
-        paragraphs.forEach(para => {
-          if (para === '') {
+        paragraphs.forEach((para) => {
+          if (!para) {
             lines.push('');
             return;
           }
-          const tokens = para.match(/[A-Za-z0-9_'-]+|\s+|./g) || [];
+          const tokens = para.match(/[\u4e00-\u9fa5]|[^\u4e00-\u9fa5\s]+|\s+/g) || [para];
           let currentLine = '';
 
-          tokens.forEach(token => {
+          tokens.forEach((token) => {
             const testLine = currentLine + token;
-            const width = ctx.measureText(testLine).width;
-            if (width > maxWidth && currentLine !== '') {
-              lines.push(currentLine.trimEnd());
-              currentLine = token.trimStart();
-            } else {
+            if (ctx.measureText(testLine).width <= maxWidth) {
               currentLine = testLine;
+            } else {
+              if (currentLine.trim()) {
+                lines.push(currentLine.trimEnd());
+              }
+              const trimmedToken = token.replace(/^\s+/, '');
+              if (ctx.measureText(trimmedToken).width <= maxWidth) {
+                currentLine = trimmedToken;
+              } else {
+                // 超长无空格单词逐字符折行
+                let chunk = '';
+                for (const ch of trimmedToken) {
+                  if (ctx.measureText(chunk + ch).width <= maxWidth) {
+                    chunk += ch;
+                  } else {
+                    if (chunk) lines.push(chunk);
+                    chunk = ch;
+                  }
+                }
+                currentLine = chunk;
+              }
             }
           });
 
-          if (currentLine !== '') {
+          if (currentLine.trim() || currentLine === '') {
             lines.push(currentLine.trimEnd());
           }
         });
@@ -1056,131 +1145,237 @@
         return lines;
       }
 
-      function generateHighResPng() {
-        if (!state.quote.trim()) {
-          showToast('请先输入或识别摘录文字');
+      function drawRoundedRectPath(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      async function exportCardToPng() {
+        const quoteText = (state.quote || '').trim();
+        if (!quoteText) {
+          showToast('请先输入或粘贴原文摘录');
+          els.inputQuote.focus();
           return;
         }
-        try {
-          const theme = THEMES[state.theme] || THEMES.white;
-          const sizeCfg = SIZE_CONFIG[state.size] || SIZE_CONFIG.md;
 
-          const width = 1080;
-          const padX = 108;
-          const padTop = 116;
-          const padBottom = 108;
-          const contentWidth = width - padX * 2;
+        const theme = THEMES[state.theme] || THEMES.white;
+        const sizeCfg = SIZE_CONFIG[state.size] || SIZE_CONFIG.md;
+        const noteText = (state.note || '').trim();
+        const sourceText = formatBookTitle(state.source);
+        const authorText = (state.author || '').trim();
 
-          const fontFamily = state.font === 'sans'
-            ? '"Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif'
-            : '"Noto Serif SC", "Songti SC", Georgia, serif';
-          const sansFamily = '"Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+        recordRecentBook(state.source, state.author);
 
-          const measureCanvas = document.createElement('canvas');
-          const mctx = measureCanvas.getContext('2d');
+        const cardWidth = 1080;
+        const padX = 112;
+        const padTop = 128;
+        const padBottom = 116;
+        const contentWidth = cardWidth - padX * 2;
 
-          const quoteText = state.quote.trim();
-          mctx.font = `400 ${sizeCfg.canvasQuoteSize}px ${fontFamily}`;
-          const quoteLines = wrapMixedText(mctx, quoteText, contentWidth);
+        const fontFamily = state.font === 'sans'
+          ? '"Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif'
+          : '"Noto Serif SC", "Songti SC", Georgia, serif';
 
-          const noteText = state.note.trim();
-          let noteLines = [];
-          if (noteText) {
-            mctx.font = `400 ${sizeCfg.canvasNoteSize}px ${sansFamily}`;
-            noteLines = wrapMixedText(mctx, noteText, contentWidth);
-          }
+        const measureCanvas = document.createElement('canvas');
+        const mCtx = measureCanvas.getContext('2d');
 
-          const formattedSource = formatBookTitle(state.source);
-          const trimmedAuthor = (state.author || '').trim();
-          const hasFooter = Boolean(formattedSource || trimmedAuthor);
+        mCtx.font = `400 ${sizeCfg.canvasQuoteSize}px ${fontFamily}`;
+        const quoteLines = wrapMixedText(mCtx, quoteText, contentWidth);
 
-          const quoteMarkHeight = 84;
-          const quoteBlockHeight = quoteLines.length * sizeCfg.canvasLineHeight;
-          const noteSectionHeight = noteLines.length > 0
-            ? (64 + 44 + noteLines.length * sizeCfg.canvasNoteLineHeight)
-            : 0;
-          const footerHeight = hasFooter ? (72 + 42) : 0;
-
-          const totalHeight = Math.max(
-            680,
-            padTop + quoteMarkHeight + quoteBlockHeight + noteSectionHeight + footerHeight + padBottom
-          );
-
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = totalHeight;
-          const ctx = canvas.getContext('2d');
-
-          ctx.fillStyle = theme.bg;
-          ctx.fillRect(0, 0, width, totalHeight);
-
-          if (theme.innerFrame) {
-            ctx.strokeStyle = theme.innerFrame;
-            ctx.lineWidth = 3;
-            ctx.strokeRect(36, 36, width - 72, totalHeight - 72);
-          }
-
-          let cursorY = padTop;
-
-          ctx.fillStyle = theme.quoteMark;
-          ctx.font = '700 112px Georgia, serif';
-          ctx.textBaseline = 'top';
-          ctx.fillText('“', padX - 6, cursorY - 14);
-          cursorY += quoteMarkHeight;
-
-          ctx.fillStyle = theme.text;
-          ctx.font = `400 ${sizeCfg.canvasQuoteSize}px ${fontFamily}`;
-          quoteLines.forEach(line => {
-            ctx.fillText(line, padX, cursorY);
-            cursorY += sizeCfg.canvasLineHeight;
-          });
-
-          if (noteLines.length > 0) {
-            cursorY += 48;
-            ctx.strokeStyle = theme.divider;
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(padX, cursorY);
-            ctx.lineTo(width - padX, cursorY);
-            ctx.stroke();
-
-            cursorY += 44;
-            ctx.fillStyle = theme.secondary;
-            ctx.font = `400 ${sizeCfg.canvasNoteSize}px ${sansFamily}`;
-            noteLines.forEach(line => {
-              ctx.fillText(line, padX, cursorY);
-              cursorY += sizeCfg.canvasNoteLineHeight;
-            });
-          }
-
-          if (hasFooter) {
-            const footerY = totalHeight - padBottom - 36;
-            ctx.fillStyle = theme.muted;
-            ctx.font = `500 34px ${sansFamily}`;
-            if (formattedSource) {
-              ctx.textAlign = 'left';
-              ctx.fillText(formattedSource, padX, footerY);
-            }
-            if (trimmedAuthor) {
-              ctx.textAlign = 'right';
-              ctx.fillText(trimmedAuthor, width - padX, footerY);
-            }
-            ctx.textAlign = 'left';
-          }
-
-          const dataUrl = canvas.toDataURL('image/png');
-          els.exportedImage.src = dataUrl;
-          els.exportResultSection.classList.remove('hidden');
-          els.exportResultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          saveRecentBook(state.source, state.author);
-          showToast('高清卡片已生成，长按图片即可保存');
-        } catch (err) {
-          console.error(err);
-          showToast('生成图片失败，请重试');
+        let noteLines = [];
+        if (noteText) {
+          mCtx.font = `400 ${sizeCfg.canvasNoteSize}px "Noto Sans SC", -apple-system, sans-serif`;
+          noteLines = wrapMixedText(mCtx, noteText, contentWidth);
         }
+
+        const quoteMarkSpace = 86;
+        const quoteHeight = Math.max(1, quoteLines.length) * sizeCfg.canvasLineHeight;
+        const noteBlockHeight = noteLines.length > 0
+          ? (48 + 44 + noteLines.length * sizeCfg.canvasNoteLineHeight)
+          : 0;
+        const footerHeight = (sourceText || authorText) ? 92 : 0;
+
+        const cardHeight = Math.max(760, padTop + quoteMarkSpace + quoteHeight + noteBlockHeight + footerHeight + padBottom);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = cardWidth;
+        canvas.height = cardHeight;
+        const ctx = canvas.getContext('2d');
+
+        // 背景色
+        ctx.fillStyle = theme.bg;
+        ctx.fillRect(0, 0, cardWidth, cardHeight);
+
+        // 浅木色 / 胡桃木色内嵌细框
+        if (theme.innerFrame) {
+          ctx.strokeStyle = theme.innerFrame;
+          ctx.lineWidth = 3;
+          drawRoundedRectPath(ctx, 42, 42, cardWidth - 84, cardHeight - 84, 28);
+          ctx.stroke();
+        }
+
+        let cursorY = padTop;
+
+        // 装饰引号
+        ctx.save();
+        ctx.fillStyle = theme.quoteMark;
+        ctx.globalAlpha = 0.26;
+        ctx.font = 'bold 132px Georgia, serif';
+        ctx.textBaseline = 'top';
+        ctx.fillText('“', padX - 8, cursorY - 22);
+        ctx.restore();
+
+        cursorY += quoteMarkSpace;
+
+        // 摘录正文
+        ctx.fillStyle = theme.text;
+        ctx.font = `400 ${sizeCfg.canvasQuoteSize}px ${fontFamily}`;
+        ctx.textBaseline = 'top';
+        quoteLines.forEach((line, idx) => {
+          ctx.fillText(line, padX, cursorY + idx * sizeCfg.canvasLineHeight);
+        });
+        cursorY += quoteHeight;
+
+        // 个人批注
+        if (noteLines.length > 0) {
+          cursorY += 48;
+          ctx.strokeStyle = theme.divider;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(padX, cursorY);
+          ctx.lineTo(cardWidth - padX, cursorY);
+          ctx.stroke();
+
+          cursorY += 44;
+          ctx.fillStyle = theme.secondary;
+          ctx.font = `400 ${sizeCfg.canvasNoteSize}px "Noto Sans SC", -apple-system, sans-serif`;
+          noteLines.forEach((line, idx) => {
+            ctx.fillText(line, padX, cursorY + idx * sizeCfg.canvasNoteLineHeight);
+          });
+          cursorY += noteLines.length * sizeCfg.canvasNoteLineHeight;
+        }
+
+        // 底部书名与作者
+        if (sourceText || authorText) {
+          const footerY = cardHeight - padBottom - 36;
+          ctx.fillStyle = theme.muted;
+          ctx.font = '500 32px "Noto Sans SC", -apple-system, sans-serif';
+          ctx.textBaseline = 'alphabetic';
+
+          if (sourceText) {
+            ctx.textAlign = 'left';
+            ctx.fillText(sourceText, padX, footerY);
+          }
+          if (authorText) {
+            ctx.textAlign = 'right';
+            ctx.fillText(authorText, cardWidth - padX, footerY);
+          }
+          ctx.textAlign = 'left';
+        }
+
+        const dataUrl = canvas.toDataURL('image/png');
+        els.exportedImage.src = dataUrl;
+        els.exportResultSection.classList.remove('hidden');
+        els.exportResultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        // 桌面端顺便触发下载，移动端可直接在展示区长按保存到相册
+        const isMobile = /iPhone|iPad|iPod|Android/i.test(ua);
+        if (!isMobile) {
+          try {
+            const link = document.createElement('a');
+            const safeTitle = (state.source || '阅读摘录').replace(/[\\/:*?"<>|]/g, '_');
+            link.download = `${safeTitle}_${Date.now()}.png`;
+            link.href = dataUrl;
+            link.click();
+          } catch (e) {}
+        }
+
+        showToast('高清卡片已生成，长按图片即可保存');
+      }
+
+      function bindCropDragEvents() {
+        const getClientXY = (e) => {
+          if (e.touches && e.touches.length > 0) {
+            return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          }
+          return { x: e.clientX, y: e.clientY };
+        };
+
+        const onDragStart = (e) => {
+          const target = e.target.closest('[data-handle]');
+          if (!target) return;
+          e.preventDefault();
+          const pt = getClientXY(e);
+          cropState.dragging = {
+            handle: target.dataset.handle,
+            startX: pt.x,
+            startY: pt.y,
+            startBox: { ...cropState.box }
+          };
+        };
+
+        const onDragMove = (e) => {
+          if (!cropState.dragging) return;
+          e.preventDefault();
+          const rect = els.cropImageWrapper.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+
+          const pt = getClientXY(e);
+          const dx = (pt.x - cropState.dragging.startX) / rect.width;
+          const dy = (pt.y - cropState.dragging.startY) / rect.height;
+          const b = cropState.dragging.startBox;
+          const handle = cropState.dragging.handle;
+          const minSize = 0.08;
+
+          let { x, y, w, h } = b;
+
+          if (handle === 'move') {
+            x = Math.max(0, Math.min(1 - w, b.x + dx));
+            y = Math.max(0, Math.min(1 - h, b.y + dy));
+          } else {
+            if (handle.includes('w')) {
+              const newX = Math.max(0, Math.min(b.x + b.w - minSize, b.x + dx));
+              w = b.w + (b.x - newX);
+              x = newX;
+            }
+            if (handle.includes('e')) {
+              w = Math.max(minSize, Math.min(1 - x, b.w + dx));
+            }
+            if (handle.includes('n')) {
+              const newY = Math.max(0, Math.min(b.y + b.h - minSize, b.y + dy));
+              h = b.h + (b.y - newY);
+              y = newY;
+            }
+            if (handle.includes('s')) {
+              h = Math.max(minSize, Math.min(1 - y, b.h + dy));
+            }
+          }
+
+          cropState.box = { x, y, w, h };
+          renderCropBox();
+        };
+
+        const onDragEnd = () => {
+          cropState.dragging = null;
+        };
+
+        els.cropBox.addEventListener('touchstart', onDragStart, { passive: false });
+        window.addEventListener('touchmove', onDragMove, { passive: false });
+        window.addEventListener('touchend', onDragEnd);
+
+        els.cropBox.addEventListener('mousedown', onDragStart);
+        window.addEventListener('mousemove', onDragMove);
+        window.addEventListener('mouseup', onDragEnd);
       }
 
       function bindEvents() {
+        // 主题切换
         els.themeBtns.forEach(btn => {
           btn.addEventListener('click', () => {
             state.theme = btn.dataset.theme;
@@ -1189,6 +1384,7 @@
           });
         });
 
+        // 字体切换
         els.fontBtns.forEach(btn => {
           btn.addEventListener('click', () => {
             state.font = btn.dataset.font;
@@ -1197,6 +1393,7 @@
           });
         });
 
+        // 字号切换
         els.sizeBtns.forEach(btn => {
           btn.addEventListener('click', () => {
             state.size = btn.dataset.size;
@@ -1205,92 +1402,96 @@
           });
         });
 
-        els.inputQuote.addEventListener('input', (e) => {
-          state.quote = e.target.value;
-          saveState();
-          renderPreview();
-        });
-
+        // 卡片预览区直接编辑同步
         els.previewQuote.addEventListener('input', () => {
-          const raw = els.previewQuote.innerText.replace(/\r\n/g, '\n');
-          state.quote = raw === '\n' ? '' : raw;
-          if (!state.quote.trim()) {
-            els.previewQuote.innerHTML = '';
-          }
+          state.quote = els.previewQuote.innerText || '';
           els.inputQuote.value = state.quote;
           saveState();
-          renderPreview();
         });
 
         els.previewQuote.addEventListener('paste', (e) => {
-          e.preventDefault();
-          const pasted = (e.clipboardData || window.clipboardData)?.getData('text/plain') || '';
-          if (!pasted) return;
-          const parsed = parseWeChatReadText(pasted);
-          if (parsed.isWeChatRead) {
-            els.previewQuote.blur();
-            applySmartText(pasted);
-          } else {
-            document.execCommand('insertText', false, pasted);
+          const text = e.clipboardData && e.clipboardData.getData('text/plain');
+          if (text) {
+            const parsed = parseWeReadText(text);
+            if (parsed && parsed.matched) {
+              e.preventDefault();
+              applySmartPasteText(text);
+            }
           }
         });
 
-        els.previewCard.addEventListener('click', (e) => {
-          if (e.target === els.previewCard || e.target === els.previewQuoteMark) {
-            els.previewQuote.focus();
-          }
+        // 表单输入同步
+        els.inputQuote.addEventListener('input', () => {
+          state.quote = els.inputQuote.value;
+          saveState();
+          renderPreview();
         });
 
         els.inputQuote.addEventListener('paste', (e) => {
-          const pasted = (e.clipboardData || window.clipboardData)?.getData('text');
-          if (!pasted) return;
-          const parsed = parseWeChatReadText(pasted);
-          if (parsed.isWeChatRead) {
-            e.preventDefault();
-            applySmartText(pasted);
+          const text = e.clipboardData && e.clipboardData.getData('text/plain');
+          if (text) {
+            const parsed = parseWeReadText(text);
+            if (parsed && parsed.matched) {
+              e.preventDefault();
+              applySmartPasteText(text);
+            }
           }
         });
 
-        els.inputNote.addEventListener('input', (e) => {
-          state.note = e.target.value;
+        els.inputNote.addEventListener('input', () => {
+          state.note = els.inputNote.value;
           saveState();
           renderPreview();
         });
 
-        els.inputSource.addEventListener('input', (e) => {
-          state.source = e.target.value;
+        els.inputSource.addEventListener('input', () => {
+          state.source = els.inputSource.value;
           saveState();
           renderPreview();
         });
 
-        els.inputAuthor.addEventListener('input', (e) => {
-          state.author = e.target.value;
+        els.inputAuthor.addEventListener('input', () => {
+          state.author = els.inputAuthor.value;
           saveState();
           renderPreview();
         });
 
+        // 智能粘贴按钮
         els.btnPasteQuote.addEventListener('click', async () => {
           try {
             if (navigator.clipboard && navigator.clipboard.readText) {
-              const clipText = await navigator.clipboard.readText();
-              if (clipText) {
-                applySmartText(clipText);
-                return;
-              }
+              const text = await navigator.clipboard.readText();
+              applySmartPasteText(text);
+            } else {
+              els.inputQuote.focus();
+              showToast('请长按输入框选择「粘贴」');
             }
-            els.inputQuote.focus();
-            showToast('请长按输入框选择「粘贴」');
           } catch (err) {
             els.inputQuote.focus();
-            showToast('请长按输入框选择「粘贴」');
+            showToast('请长按输入框选择「粘贴」即可自动识别');
           }
         });
 
-        els.inputOcrFile.addEventListener('change', (e) => {
-          const file = e.target.files && e.target.files[0];
-          if (file) openCropModal(file);
+        // 统一「拍照 / 相册」按钮（Android 弹出底部子菜单；iOS 由系统原生文件选单直接处理）
+        els.btnImagePickerUnified.addEventListener('click', () => {
+          if (isAndroid) {
+            openAndroidPickerSheet();
+          }
         });
 
+        els.androidSheetBackdrop.addEventListener('click', closeAndroidPickerSheet);
+        els.btnAndroidSheetCancel.addEventListener('click', closeAndroidPickerSheet);
+
+        const onFilePicked = (e) => {
+          const file = e.target.files && e.target.files[0];
+          closeAndroidPickerSheet();
+          if (file) openCropModal(file);
+        };
+        if (els.inputOcrUnified) els.inputOcrUnified.addEventListener('change', onFilePicked);
+        if (els.inputOcrCamera) els.inputOcrCamera.addEventListener('change', onFilePicked);
+        if (els.inputOcrGallery) els.inputOcrGallery.addEventListener('change', onFilePicked);
+
+        // 识字语言切换
         els.ocrLangBtns.forEach(btn => {
           btn.addEventListener('click', () => {
             ocrLang = btn.dataset.ocrLang;
@@ -1301,85 +1502,18 @@
           });
         });
 
+        // 裁剪弹窗操作
         els.btnCropCancel.addEventListener('click', closeCropModal);
         els.btnCropFullImage.addEventListener('click', () => runOcrOnCroppedRegion(true));
         els.btnCropConfirm.addEventListener('click', () => runOcrOnCroppedRegion(false));
 
-        function getPointerPos(e) {
-          if (e.touches && e.touches.length > 0) {
-            return { clientX: e.touches[0].clientX, clientY: e.touches[0].clientY };
-          }
-          return { clientX: e.clientX, clientY: e.clientY };
-        }
-
-        function onCropDragStart(e) {
-          const handleEl = e.target.closest('[data-handle]');
-          if (!handleEl || els.ocrCropModal.classList.contains('hidden')) return;
-          e.preventDefault();
-          const pos = getPointerPos(e);
-          cropState.dragging = handleEl.dataset.handle;
-          cropState.startX = pos.clientX;
-          cropState.startY = pos.clientY;
-          cropState.startBox = { ...cropState.box };
-        }
-
-        function onCropDragMove(e) {
-          if (!cropState.dragging || !cropState.startBox) return;
-          e.preventDefault();
-          const rect = els.cropImageWrapper.getBoundingClientRect();
-          if (!rect.width || !rect.height) return;
-
-          const pos = getPointerPos(e);
-          const dx = (pos.clientX - cropState.startX) / rect.width;
-          const dy = (pos.clientY - cropState.startY) / rect.height;
-          const b = cropState.startBox;
-          const minSize = 0.08;
-          let { x, y, w, h } = b;
-
-          if (cropState.dragging === 'move') {
-            x = Math.max(0, Math.min(1 - w, b.x + dx));
-            y = Math.max(0, Math.min(1 - h, b.y + dy));
-          } else {
-            if (cropState.dragging.includes('w')) {
-              const newX = Math.max(0, Math.min(b.x + b.w - minSize, b.x + dx));
-              w = b.w + (b.x - newX);
-              x = newX;
-            }
-            if (cropState.dragging.includes('e')) {
-              w = Math.max(minSize, Math.min(1 - b.x, b.w + dx));
-            }
-            if (cropState.dragging.includes('n')) {
-              const newY = Math.max(0, Math.min(b.y + b.h - minSize, b.y + dy));
-              h = b.h + (b.y - newY);
-              y = newY;
-            }
-            if (cropState.dragging.includes('s')) {
-              h = Math.max(minSize, Math.min(1 - b.y, b.h + dy));
-            }
-          }
-
-          cropState.box = { x, y, w, h };
-          renderCropBox();
-        }
-
-        function onCropDragEnd() {
-          cropState.dragging = null;
-          cropState.startBox = null;
-        }
-
-        els.cropBox.addEventListener('touchstart', onCropDragStart, { passive: false });
-        window.addEventListener('touchmove', onCropDragMove, { passive: false });
-        window.addEventListener('touchend', onCropDragEnd);
-        els.cropBox.addEventListener('mousedown', onCropDragStart);
-        window.addEventListener('mousemove', onCropDragMove);
-        window.addEventListener('mouseup', onCropDragEnd);
-
+        // 顶部功能按钮
         els.btnForceRefresh.addEventListener('click', () => {
           showToast('正在拉取最新版本...');
           setTimeout(() => {
             const cleanUrl = window.location.href.split('?')[0];
             window.location.replace(`${cleanUrl}?v=${Date.now()}`);
-          }, 250);
+          }, 260);
         });
 
         els.btnRestoreExample.addEventListener('click', () => {
@@ -1399,32 +1533,33 @@
           syncFormInputs();
           saveState();
           renderPreview();
-          showToast('已清空摘录与批注，保留书名与作者');
+          showToast('已清空正文，保留书名与作者');
         });
 
         els.btnClearAll.addEventListener('click', () => {
-          state = {
-            ...state,
-            quote: '',
-            note: '',
-            source: '',
-            author: ''
-          };
+          state.quote = '';
+          state.note = '';
+          state.source = '';
+          state.author = '';
           syncFormInputs();
           saveState();
           renderPreview();
           showToast('已清空全部内容');
         });
 
-        els.btnExportPng.addEventListener('click', generateHighResPng);
-
+        // 导出 PNG
+        els.btnExportPng.addEventListener('click', exportCardToPng);
         els.btnCloseExport.addEventListener('click', () => {
           els.exportResultSection.classList.add('hidden');
         });
+
+        bindCropDragEvents();
       }
 
+      initPlatformImageButton();
       initPwaSupport();
       loadState();
+      updateOcrLangUI();
       syncFormInputs();
       renderRecentBooks();
       renderPreview();
