@@ -1,0 +1,126 @@
+<!-- ... existing code ... -->
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="阅读卡片" />
+  <meta name="theme-color" content="#F7F6F2" />
+  <meta name="description" content="纯本地离线阅读摘录与简约卡片生成器" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" />
+  <link id="appManifest" rel="manifest" />
+  <title>阅读摘录与简约卡片生成器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+<!-- ... existing code ... -->
+    body {
+      font-family: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: #F7F6F2;
+      color: #1F1F1F;
+      -webkit-tap-highlight-color: transparent;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+    }
+<!-- ... existing code ... -->
+  <!-- 顶部极简导航栏 -->
+  <header class="w-full max-w-xl px-4 pt-5 pb-3 flex items-center justify-between">
+    <div>
+      <h1 class="text-base font-semibold tracking-tight text-stone-800">阅读摘录卡片</h1>
+      <p class="text-xs text-stone-500 mt-0.5">纯本地离线排版 · 高清导出</p>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <button id="btnForceRefresh" type="button" title="拉取最新部署版本" class="px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg active:scale-95 transition">
+        刷新
+      </button>
+      <button id="btnRestoreExample" type="button" class="px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg active:scale-95 transition">
+        示例
+      </button>
+      <button id="btnClearAll" type="button" class="px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg active:scale-95 transition">
+        清空
+      </button>
+    </div>
+  </header>
+<!-- ... existing code ... -->
+        btnForceRefresh: document.getElementById('btnForceRefresh'),
+        btnRestoreExample: document.getElementById('btnRestoreExample'),
+        btnClearAll: document.getElementById('btnClearAll'),
+        btnExportPng: document.getElementById('btnExportPng'),
+// ... existing code ... -->
+        els.btnForceRefresh.addEventListener('click', () => {
+          showToast('正在检查并刷新最新版本...');
+          setTimeout(() => {
+            const cleanUrl = window.location.href.split('?')[0];
+            window.location.replace(`${cleanUrl}?v=${Date.now()}`);
+          }, 300);
+        });
+
+        els.btnRestoreExample.addEventListener('click', () => {
+// ... existing code ... -->
+        els.btnCloseExport.addEventListener('click', () => {
+          els.exportResultSection.classList.add('hidden');
+        });
+      }
+
+      // 动态生成手机桌面图标与独立应用清单（无需外部图片文件）
+      function initPwaSupport() {
+        try {
+          const iconCanvas = document.createElement('canvas');
+          iconCanvas.width = 180;
+          iconCanvas.height = 180;
+          const ictx = iconCanvas.getContext('2d');
+
+          // 浅木色背景与内框
+          ictx.fillStyle = '#F4EDE2';
+          ictx.fillRect(0, 0, 180, 180);
+          ictx.strokeStyle = '#DECFC0';
+          ictx.lineWidth = 4;
+          ictx.strokeRect(14, 14, 152, 152);
+
+          // 胡桃木色极简引号标识
+          ictx.fillStyle = '#2A201A';
+          ictx.font = 'bold 96px Georgia, serif';
+          ictx.textAlign = 'center';
+          ictx.textBaseline = 'middle';
+          ictx.fillText('“', 90, 108);
+
+          const iconDataUrl = iconCanvas.toDataURL('image/png');
+          const appleIconLink = document.getElementById('appleTouchIcon');
+          if (appleIconLink) {
+            appleIconLink.href = iconDataUrl;
+          }
+
+          const manifestObj = {
+            name: '阅读摘录与简约卡片生成器',
+            short_name: '阅读卡片',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#F7F6F2',
+            theme_color: '#F7F6F2',
+            icons: [
+              {
+                src: iconDataUrl,
+                sizes: '180x180',
+                type: 'image/png'
+              }
+            ]
+          };
+
+          const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/json' });
+          const manifestLink = document.getElementById('appManifest');
+          if (manifestLink) {
+            manifestLink.href = URL.createObjectURL(blob);
+          }
+        } catch (e) {
+          console.warn('PWA 图标初始化跳过:', e);
+        }
+      }
+
+      initPwaSupport();
+      loadState();
+      syncFormInputs();
+      renderPreview();
+      bindEvents();
+    })();
+  </script>
+</body>
+</html>
