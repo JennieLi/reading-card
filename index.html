@@ -903,10 +903,10 @@
         const sw = Math.max(16, Math.min(natW - sx, Math.round(box.w * natW)));
         const sh = Math.max(16, Math.min(natH - sy, Math.round(box.h * natH)));
 
-        // 小字区域适当放大到约 1400px 宽，提升拉丁字母与笔画细节识别率
+        // 小字区域适当放大到约 1500px 宽，提升斜体与衬线字母细节识别率
         let scale = 1;
-        if (sw < 1400) {
-          scale = Math.min(2.4, 1400 / sw);
+        if (sw < 1500) {
+          scale = Math.min(2.5, 1500 / sw);
         } else if (sw > 2200) {
           scale = 2200 / sw;
         }
@@ -921,52 +921,60 @@
         ctx.fillRect(0, 0, targetW, targetH);
         ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
 
-        // 基于纸张背景色与墨迹色阶的柔和归一化增强
+        // 局部自适应光照与纸张纤维纹理消除（Integral Image），把阴影与粗糙纸纹彻底漂白
         try {
           const imgData = ctx.getImageData(0, 0, targetW, targetH);
           const data = imgData.data;
-          const hist = new Uint32Array(256);
           const pixelCount = targetW * targetH;
+          const gray = new Uint8Array(pixelCount);
 
-          for (let i = 0; i < data.length; i += 4) {
-            const lum = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
-            hist[lum]++;
+          for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+            gray[p] = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
           }
 
-          let inkLum = 0;
-          let bgLum = 255;
-          let acc = 0;
-          const inkCut = pixelCount * 0.01;
-          const bgCut = pixelCount * 0.72;
-
-          for (let v = 0; v < 256; v++) {
-            acc += hist[v];
-            if (acc >= inkCut) {
-              inkLum = v;
-              break;
-            }
-          }
-          acc = 0;
-          for (let v = 0; v < 256; v++) {
-            acc += hist[v];
-            if (acc >= bgCut) {
-              bgLum = v;
-              break;
+          const stride = targetW + 1;
+          const integral = new Float64Array(stride * (targetH + 1));
+          for (let y = 0; y < targetH; y++) {
+            let rowSum = 0;
+            const rowOffset = y * targetW;
+            const intPrevRow = y * stride;
+            const intCurrRow = (y + 1) * stride;
+            for (let x = 0; x < targetW; x++) {
+              rowSum += gray[rowOffset + x];
+              integral[intCurrRow + x + 1] = integral[intPrevRow + x + 1] + rowSum;
             }
           }
 
-          const blackPoint = Math.max(0, Math.round(inkLum * 0.88));
-          const whitePoint = Math.min(255, Math.max(blackPoint + 35, Math.round(bgLum * 0.96)));
-          const span = whitePoint - blackPoint;
+          const radius = Math.max(18, Math.round(Math.min(targetW, targetH) * 0.028));
 
-          for (let i = 0; i < data.length; i += 4) {
-            const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-            let norm = Math.round(((lum - blackPoint) / span) * 255);
-            if (norm < 0) norm = 0;
-            if (norm > 255) norm = 255;
-            data[i] = norm;
-            data[i + 1] = norm;
-            data[i + 2] = norm;
+          for (let y = 0; y < targetH; y++) {
+            const y1 = Math.max(0, y - radius);
+            const y2 = Math.min(targetH - 1, y + radius);
+            const intY1 = y1 * stride;
+            const intY2 = (y2 + 1) * stride;
+            const rowOffset = y * targetW;
+
+            for (let x = 0; x < targetW; x++) {
+              const x1 = Math.max(0, x - radius);
+              const x2 = Math.min(targetW - 1, x + radius);
+              const count = (x2 - x1 + 1) * (y2 - y1 + 1);
+              const sum = integral[intY2 + x2 + 1] - integral[intY1 + x2 + 1] - integral[intY2 + x1] + integral[intY1 + x1];
+              const localMean = sum / count;
+
+              const lum = gray[rowOffset + x];
+              const diff = localMean - lum;
+              const minInkDiff = Math.max(13, localMean * 0.075);
+
+              let outVal = 255;
+              if (diff > minInkDiff) {
+                outVal = Math.max(0, Math.round(255 - (diff - minInkDiff) * 5.8));
+              }
+
+              const idx = (rowOffset + x) * 4;
+              data[idx] = outVal;
+              data[idx + 1] = outVal;
+              data[idx + 2] = outVal;
+            }
           }
           ctx.putImageData(imgData, 0, 0);
         } catch (e) {
@@ -990,26 +998,54 @@
       function cleanExtractedOcrText(result, lang) {
         let raw = '';
         const lines = result && result.data && Array.isArray(result.data.lines) ? result.data.lines : [];
+        const isLatin = lang === 'eng' || lang === 'nld';
 
         if (lines.length > 0) {
           const validLines = lines
-            .filter(line => {
-              const t = (line.text || '').trim();
-              if (!t) return false;
-              const conf = typeof line.confidence === 'number' ? line.confidence : 80;
-              if (conf < 35) return false;
-              if (!/[\u4e00-\u9fa5A-Za-z0-9À-ÿ]/.test(t)) return false;
-              return true;
+            .map(line => {
+              const lineConf = typeof line.confidence === 'number' ? line.confidence : 80;
+              if (lineConf < 35) return '';
+
+              // 单词级置信度过滤：剔除行尾因纸张纹理产生的高频符号杂音（如 = : = = =、z 2 等）
+              if (isLatin && Array.isArray(line.words) && line.words.length > 0) {
+                const keptWords = line.words
+                  .map(w => ({
+                    text: (w.text || '').trim(),
+                    conf: typeof w.confidence === 'number' ? w.confidence : 80
+                  }))
+                  .filter(w => {
+                    if (!w.text) return false;
+                    // 纯噪点符号串（排除合法省略号与标点）
+                    if (/^[=|:~<>«»\\\/_*#^]+$/.test(w.text)) return false;
+                    // 低置信度短碎片（如纸纹误判的 2、3、z、Ss、ea）
+                    if (w.conf < 56 && w.text.length <= 3 && !/^(a|I|in|on|at|to|of|is|it|as|be|by|or|we|he|me|my|no|so|up|us|de|en|te|ik|je|we|ze|op|om|in|uit|van|het|een)$/i.test(w.text)) {
+                      return false;
+                    }
+                    if (w.conf < 42) return false;
+                    return true;
+                  })
+                  .map(w => w.text);
+
+                return keptWords
+                  .join(' ')
+                  .replace(/\s+([,.;:!?’”])/g, '$1')
+                  .replace(/([‘“])\s+/g, '$1')
+                  .trim();
+              }
+
+              return (line.text || '').trim();
             })
-            .map(line => (line.text || '').trim());
+            .filter(t => t && /[\u4e00-\u9fa5A-Za-z0-9À-ÿ]/.test(t));
+
           raw = validLines.join('\n');
         } else {
           raw = (result && result.data && result.data.text) ? result.data.text : '';
         }
 
-        if (lang === 'eng' || lang === 'nld') {
+        if (isLatin) {
           return raw
-            .replace(/[ \t]+[|<>«»\\\/]+\s*$/gm, '')
+            .replace(/(?:\s+[=|:~\-<>«»\\\/_*]+)+\s*$/gm, '')
+            .replace(/^\s*[=|:~\-<>«»\\\/_*]+\s+/gm, '')
             .replace(/([A-Za-zÀ-ÿ,;])\n+(?=[a-zà-ÿ])/g, '$1 ')
             .replace(/[ \t]{2,}/g, ' ')
             .replace(/\n{3,}/g, '\n\n')
@@ -1057,7 +1093,7 @@
           });
 
           await worker.setParameters({
-            tessedit_pageseg_mode: useFullImage ? '3' : '6',
+            tessedit_pageseg_mode: '3',
             preserve_interword_spaces: '1'
           });
 
