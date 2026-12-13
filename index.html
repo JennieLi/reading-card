@@ -580,22 +580,138 @@
         els.androidPickerSheet.classList.add('hidden');
       }
 
+      // 绘制单枚几何立体引号路径（用于生成方案 A 桌面图标）
+      function drawSingleQuotePath(ctx, cx, cy, scale) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+        ctx.beginPath();
+        // 顶部圆润引号头
+        ctx.arc(0, -34, 38, Math.PI * 0.82, Math.PI * 0.05, false);
+        // 右侧外弧向下延伸至左下角尖端
+        ctx.bezierCurveTo(40, 12, 24, 58, -18, 86);
+        ctx.quadraticCurveTo(-30, 82, -28, 70);
+        // 内侧弧线向上回到引号头底部
+        ctx.bezierCurveTo(-4, 48, 4, 24, -6, 2);
+        ctx.closePath();
+        ctx.restore();
+      }
+
+      // 动态生成方案 A 专属桌面图标（温暖木纹 + 金色双引号 + 层叠卡片）
       function initPwaSupport() {
         try {
           const iconCanvas = document.createElement('canvas');
           iconCanvas.width = 512;
           iconCanvas.height = 512;
           const ctx = iconCanvas.getContext('2d');
-          ctx.fillStyle = '#F5EFE6';
+
+          // 1. 温暖橡木底色渐变（全铺满 512x512，适配 iOS/Android 自动圆角裁切）
+          const woodBg = ctx.createLinearGradient(0, 0, 512, 512);
+          woodBg.addColorStop(0, '#C99666');
+          woodBg.addColorStop(0.5, '#B58050');
+          woodBg.addColorStop(1, '#986338');
+          ctx.fillStyle = woodBg;
           ctx.fillRect(0, 0, 512, 512);
-          ctx.strokeStyle = '#D6C7B2';
-          ctx.lineWidth = 10;
-          ctx.strokeRect(36, 36, 440, 440);
-          ctx.fillStyle = '#2C221E';
-          ctx.font = 'bold 260px Georgia, serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('“', 256, 290);
+
+          // 2. 细腻纵向天然木纹肌理
+          ctx.save();
+          for (let i = 0; i < 68; i++) {
+            const baseX = (i / 68) * 520 - 4;
+            const waveAmp = 3 + (i % 5) * 1.4;
+            const waveFreq = 0.012 + (i % 3) * 0.004;
+            const phase = i * 1.7;
+
+            ctx.beginPath();
+            for (let y = 0; y <= 512; y += 16) {
+              const x = baseX + Math.sin(y * waveFreq + phase) * waveAmp;
+              if (y === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.lineWidth = 1.5 + (i % 4) * 1.2;
+            ctx.strokeStyle = i % 2 === 0
+              ? 'rgba(84, 46, 18, 0.13)'
+              : 'rgba(245, 212, 172, 0.11)';
+            ctx.stroke();
+          }
+
+          // 四周柔和暗角与顶部微光，增强木质立体质感
+          const vignette = ctx.createRadialGradient(256, 230, 110, 256, 256, 370);
+          vignette.addColorStop(0, 'rgba(255, 235, 205, 0.10)');
+          vignette.addColorStop(1, 'rgba(58, 30, 12, 0.28)');
+          ctx.fillStyle = vignette;
+          ctx.fillRect(0, 0, 512, 512);
+          ctx.restore();
+
+          // 3. 中央两枚 3D 暖金色双引号
+          const quoteCenters = [194, 314];
+          quoteCenters.forEach((qx) => {
+            ctx.save();
+            ctx.shadowColor = 'rgba(48, 24, 8, 0.46)';
+            ctx.shadowBlur = 18;
+            ctx.shadowOffsetX = 4;
+            ctx.shadowOffsetY = 10;
+
+            drawSingleQuotePath(ctx, qx, 224, 1.32);
+
+            const goldGrad = ctx.createLinearGradient(qx - 45, 130, qx + 45, 330);
+            goldGrad.addColorStop(0, '#FCE9B8');
+            goldGrad.addColorStop(0.45, '#E9BE70');
+            goldGrad.addColorStop(1, '#C58E3C');
+            ctx.fillStyle = goldGrad;
+            ctx.fill();
+
+            // 顶部高光描边增强浮雕感
+            ctx.shadowColor = 'transparent';
+            ctx.lineWidth = 2.2;
+            ctx.strokeStyle = 'rgba(255, 250, 235, 0.58)';
+            ctx.stroke();
+            ctx.restore();
+          });
+
+          // 4. 右下角三张微斜层叠书摘卡片
+          const stackCards = [
+            { x: 378, y: 446, angle: -0.24, fill: '#DFCFB6', lines: false },
+            { x: 400, y: 442, angle: -0.09, fill: '#ECE0CB', lines: false },
+            { x: 422, y: 440, angle: 0.06, fill: '#F8F2E7', lines: true }
+          ];
+
+          stackCards.forEach((card) => {
+            ctx.save();
+            ctx.translate(card.x, card.y);
+            ctx.rotate(card.angle);
+
+            ctx.shadowColor = 'rgba(42, 20, 6, 0.35)';
+            ctx.shadowBlur = 12;
+            ctx.shadowOffsetX = -2;
+            ctx.shadowOffsetY = 5;
+
+            const cw = 108;
+            const ch = 124;
+            drawRoundedRectPath(ctx, -cw / 2, -ch / 2, cw, ch, 12);
+            ctx.fillStyle = card.fill;
+            ctx.fill();
+
+            ctx.shadowColor = 'transparent';
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = 'rgba(168, 146, 118, 0.45)';
+            ctx.stroke();
+
+            if (card.lines) {
+              ctx.strokeStyle = '#9D8972';
+              ctx.lineWidth = 4.2;
+              ctx.lineCap = 'round';
+              const lineWidths = [64, 72, 58, 44];
+              lineWidths.forEach((lw, idx) => {
+                const ly = -34 + idx * 17;
+                ctx.beginPath();
+                ctx.moveTo(-36, ly);
+                ctx.lineTo(-36 + lw, ly);
+                ctx.stroke();
+              });
+            }
+
+            ctx.restore();
+          });
 
           const iconDataUrl = iconCanvas.toDataURL('image/png');
           const touchIcon = document.getElementById('appleTouchIcon');
