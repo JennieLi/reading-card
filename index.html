@@ -28,6 +28,7 @@
       margin: 0;
       padding-top: env(safe-area-inset-top);
       padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+      overflow-x: hidden;
     }
     .font-card-serif {
       font-family: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
@@ -35,12 +36,10 @@
     .font-card-sans {
       font-family: "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
     }
-    /* 自定义滚动条与输入框细节 */
     textarea, input {
       font-size: 16px !important; /* 防止 iOS Safari 聚焦时自动放大页面 */
     }
     .theme-btn.active {
-      ring: 2px;
       outline: 2px solid #2A201A;
       outline-offset: 2px;
     }
@@ -49,68 +48,77 @@
       color: #FFFFFF;
       border-color: #2A201A;
     }
+    #previewQuote:empty::before {
+      content: attr(data-placeholder);
+      opacity: 0.48;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center">
 
   <!-- 顶部极简导航栏 -->
-  <header class="w-full max-w-xl px-4 pt-5 pb-3 flex items-center justify-between">
-    <div>
-      <h1 class="text-base font-semibold tracking-tight text-stone-800">阅读摘录卡片</h1>
-      <p class="text-xs text-stone-500 mt-0.5">纯本地离线排版 · 高清导出</p>
+  <header class="w-full max-w-xl px-4 pt-5 pb-3 flex items-center justify-between gap-2">
+    <div class="min-w-0">
+      <h1 class="text-base font-semibold tracking-tight text-stone-900 truncate">阅读摘录卡片</h1>
+      <p class="text-xs text-stone-500 mt-0.5 truncate">纯本地离线排版 · 高清导出</p>
     </div>
-    <div class="flex items-center gap-1.5">
-      <button id="btnForceRefresh" type="button" title="拉取最新部署版本" class="px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg active:scale-95 transition">
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btnForceRefresh" type="button" title="拉取最新更新版本" class="px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg shadow-2xs active:scale-95 transition">
         刷新
       </button>
-      <button id="btnRestoreExample" type="button" class="px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg active:scale-95 transition">
+      <button id="btnRestoreExample" type="button" class="px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg shadow-2xs active:scale-95 transition">
         示例
       </button>
-      <button id="btnClearAll" type="button" class="px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg active:scale-95 transition">
-        清空
+      <button id="btnClearQuoteOnly" type="button" title="保留书名和作者，仅清空摘录与批注" class="px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg shadow-2xs active:scale-95 transition">
+        清正文
+      </button>
+      <button id="btnClearAll" type="button" class="px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg shadow-2xs active:scale-95 transition">
+        全清
       </button>
     </div>
   </header>
 
+  <!-- 主内容区 -->
   <main class="w-full max-w-xl px-4 space-y-4">
 
     <!-- 实时卡片预览区 -->
     <section aria-label="卡片实时预览" class="w-full">
-      <div id="previewCard" class="w-full rounded-xl shadow-sm transition-colors duration-200 p-6 sm:p-8 relative overflow-hidden bg-white border border-stone-200 text-stone-900">
-        <!-- 内嵌细边框（浅木色/深胡桃木色专属） -->
-        <div id="previewInnerFrame" class="pointer-events-none absolute inset-3 border rounded-lg hidden"></div>
+      <div id="previewCard" class="relative w-full rounded-2xl p-6 sm:p-9 shadow-sm border border-stone-200/80 transition-colors duration-200 bg-white text-[#1C1917] overflow-hidden">
+        <!-- 浅木色/胡桃木色内嵌细边框 -->
+        <div id="previewInnerFrame" class="hidden pointer-events-none absolute inset-3 rounded-xl border border-stone-300/60"></div>
+        <!-- 预览区角标提示 -->
+        <span class="pointer-events-none absolute top-4 right-5 text-[11px] tracking-wider opacity-35 select-none">实时预览</span>
 
         <div class="relative z-10 flex flex-col justify-between min-h-[200px]">
-          <!-- 装饰引号 -->
-          <div id="previewQuoteMark" class="text-4xl leading-none font-serif select-none mb-2 opacity-30">“</div>
+          <div>
+            <!-- 装饰性大引号 -->
+            <div id="previewQuoteMark" class="font-serif text-5xl leading-none select-none opacity-25 mb-2">“</div>
 
-          <!-- 原文摘录 -->
-          <div id="previewQuote" class="font-card-serif text-[17px] leading-[1.85] tracking-wide whitespace-pre-wrap break-words">
-            读书不是为了雄辩和驳斥，也不是为了轻信和盲从，而是为了思考和权衡。
+            <!-- 原文摘录正文（支持直接在卡片上点击输入或与下方输入框同步） -->
+            <div id="previewQuote" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="卡片效果实时预览（点此或下方输入摘录）" class="font-card-serif text-[17px] leading-[1.85] tracking-[0.02em] whitespace-pre-wrap break-words focus:outline-none min-h-[3em]"></div>
           </div>
 
           <!-- 个人批注区（留空自动隐藏） -->
-          <div id="previewNoteBlock" class="mt-5 pt-4 border-t border-stone-200/80">
-            <div id="previewNote" class="text-[13px] leading-[1.7] opacity-80 whitespace-pre-wrap break-words">
-              信息过载的时代，比快速阅读更重要的是停下来分辨事实与观点。
-            </div>
+          <div id="previewNoteBlock" class="hidden mt-5 pt-4 border-t border-stone-200/80">
+            <div id="previewNote" class="text-[13px] leading-[1.7] opacity-80 whitespace-pre-wrap break-words"></div>
           </div>
 
           <!-- 书名与作者落款 -->
-          <div id="previewFooter" class="mt-6 pt-2 flex items-center justify-between text-xs opacity-70">
-            <span id="previewSource" class="font-medium truncate max-w-[65%]">《随笔集》</span>
-            <span id="previewAuthor" class="truncate max-w-[33%] text-right">培根</span>
+          <div id="previewFooter" class="hidden mt-6 pt-2 flex items-center justify-between text-xs opacity-70">
+            <span id="previewSource" class="font-medium truncate max-w-[65%]"></span>
+            <span id="previewAuthor" class="truncate max-w-[33%] text-right"></span>
           </div>
         </div>
       </div>
     </section>
 
     <!-- 样式控制面板 -->
-    <section class="bg-white rounded-2xl border border-stone-200/90 p-4 shadow-xs space-y-3.5">
+    <section class="bg-white rounded-2xl border border-stone-200/90 p-4 shadow-2xs space-y-3.5">
       <!-- 配色主题 -->
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-xs font-medium text-stone-500">卡片色系</span>
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2">
           <button type="button" data-theme="white" class="theme-btn active flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs text-stone-700 transition">
             <span class="w-3 h-3 rounded-full bg-white border border-stone-300"></span>
             白底
@@ -127,9 +135,9 @@
       </div>
 
       <!-- 字体与字号 -->
-      <div class="flex items-center justify-between pt-2 border-t border-stone-100">
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-stone-100">
         <div class="flex items-center gap-1.5">
-          <span class="text-xs font-medium text-stone-500 mr-1">字体</span>
+          <span class="text-xs font-medium text-stone-500 mr-0.5">字体</span>
           <button type="button" data-font="serif" class="pill-btn font-btn active px-2.5 py-1 text-xs rounded-md border border-stone-200 text-stone-600 transition">
             衬线
           </button>
@@ -139,7 +147,7 @@
         </div>
 
         <div class="flex items-center gap-1.5">
-          <span class="text-xs font-medium text-stone-500 mr-1">字号</span>
+          <span class="text-xs font-medium text-stone-500 mr-0.5">字号</span>
           <button type="button" data-size="sm" class="pill-btn size-btn px-2.5 py-1 text-xs rounded-md border border-stone-200 text-stone-600 transition">
             小
           </button>
@@ -154,21 +162,28 @@
     </section>
 
     <!-- 内容输入区 -->
-    <section class="bg-white rounded-2xl border border-stone-200/90 p-4 shadow-xs space-y-3.5">
-      <!-- 原文摘录 + 本地拍照/相册识字按钮 -->
+    <section class="bg-white rounded-2xl border border-stone-200/90 p-4 shadow-2xs space-y-3.5">
+      <!-- 原文摘录 + 智能粘贴 + 本地拍照/相册识字按钮 -->
       <div>
-        <div class="flex items-center justify-between mb-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <label for="inputQuote" class="text-xs font-medium text-stone-600">原文摘录</label>
-          <div class="relative inline-flex items-center">
-            <button type="button" id="btnOcrLabel" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-amber-900 bg-amber-50 border border-amber-200/80 rounded-lg active:scale-95 transition">
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="btnPasteQuote" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-stone-700 bg-stone-100 border border-stone-200/90 rounded-lg active:scale-95 transition">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
               </svg>
-              <span>拍照 / 相册识字</span>
+              <span>智能粘贴</span>
             </button>
-            <!-- 透明文件选择框直接覆盖按钮，保证手机端稳定触发相机或相册 -->
-            <input id="inputOcrFile" type="file" accept="image/*" aria-label="拍照或从相册选择图片识字" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+            <div class="relative inline-flex items-center">
+              <button type="button" id="btnOcrLabel" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-amber-900 bg-amber-50 border border-amber-200/80 rounded-lg active:scale-95 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span>拍照/相册识字</span>
+              </button>
+              <input id="inputOcrFile" type="file" accept="image/*" aria-label="拍照或从相册选择图片识字" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+            </div>
           </div>
         </div>
 
@@ -178,7 +193,7 @@
           <span id="ocrProgressPct" class="font-mono text-stone-500">0%</span>
         </div>
 
-        <textarea id="inputQuote" rows="4" placeholder="输入或粘贴书摘段落，也可点击右上角拍照提取..." class="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2.5 text-sm text-stone-800 placeholder-stone-400 focus:bg-white focus:border-stone-400 focus:outline-none transition"></textarea>
+        <textarea id="inputQuote" rows="4" placeholder="输入摘录，或粘贴微信读书复制内容..." class="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2.5 text-sm text-stone-800 placeholder-stone-400 focus:bg-white focus:border-stone-400 focus:outline-none transition"></textarea>
       </div>
 
       <!-- 个人批注 -->
@@ -193,12 +208,18 @@
       <div class="grid grid-cols-2 gap-2.5">
         <div>
           <label for="inputSource" class="block text-xs font-medium text-stone-600 mb-1">书名 / 出处</label>
-          <input id="inputSource" type="text" placeholder="例如：随笔集" class="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm text-stone-800 placeholder-stone-400 focus:bg-white focus:border-stone-400 focus:outline-none transition" />
+          <input id="inputSource" type="text" placeholder="选填，自动加书名号" class="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm text-stone-800 placeholder-stone-400 focus:bg-white focus:border-stone-400 focus:outline-none transition" />
         </div>
         <div>
           <label for="inputAuthor" class="block text-xs font-medium text-stone-600 mb-1">作者 / 页码</label>
-          <input id="inputAuthor" type="text" placeholder="例如：培根 · P.42" class="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm text-stone-800 placeholder-stone-400 focus:bg-white focus:border-stone-400 focus:outline-none transition" />
+          <input id="inputAuthor" type="text" placeholder="选填，如：作者 · P.42" class="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm text-stone-800 placeholder-stone-400 focus:bg-white focus:border-stone-400 focus:outline-none transition" />
         </div>
+      </div>
+
+      <!-- 最近使用书目快捷填入 -->
+      <div id="recentBooksRow" class="hidden pt-1 flex flex-wrap items-center gap-1.5">
+        <span class="text-[11px] text-stone-400">最近书目：</span>
+        <div id="recentBooksList" class="flex flex-wrap items-center gap-1.5"></div>
       </div>
     </section>
 
@@ -238,15 +259,23 @@
   <script>
     (function () {
       const STORAGE_KEY = 'reading_card_generator_v1';
+      const RECENT_BOOKS_KEY = 'reading_card_recent_books_v1';
 
       const DEFAULT_STATE = {
-        quote: '读书不是为了雄辩和驳斥，也不是为了轻信和盲从，而是为了思考和权衡。',
-        note: '信息过载的时代，比快速阅读更重要的是停下来分辨事实与观点。',
-        source: '随笔集',
-        author: '培根',
-        theme: 'white',       // 'white' | 'light-wood' | 'dark-walnut'
-        font: 'serif',        // 'serif' | 'sans'
-        size: 'md'            // 'sm' | 'md' | 'lg'
+        quote: '',
+        note: '',
+        source: '',
+        author: '',
+        theme: 'white',
+        font: 'serif',
+        size: 'md'
+      };
+
+      const EXAMPLE_STATE = {
+        quote: '我们不应该再继续使用那些一分为二的简单标签了。当我把数据展示给我的学生们看时，我能够证明给他们看，这个世界是不可以被一分为二的。',
+        note: '用事实与数据对抗本能的二元对立思维。',
+        source: '事实',
+        author: '汉斯·罗斯林'
       };
 
       const THEMES = {
@@ -255,37 +284,52 @@
           text: '#1C1917',
           secondary: '#57534E',
           muted: '#78716C',
-          border: '#E7E5E4',
-          innerFrame: null,
-          divider: '#E7E5E4',
-          quoteMark: 'rgba(28, 25, 23, 0.16)'
+          quoteMark: 'rgba(28, 25, 23, 0.22)',
+          divider: 'rgba(231, 229, 228, 0.95)',
+          innerFrame: null
         },
         'light-wood': {
           bg: '#F5EFE6',
           text: '#2C221E',
-          secondary: '#5C4D43',
-          muted: '#7A6A5E',
-          border: '#DFD3C3',
-          innerFrame: '#DFD3C3',
-          divider: '#DFD3C3',
-          quoteMark: 'rgba(44, 34, 30, 0.18)'
+          secondary: '#5C4B42',
+          muted: '#7D6A5E',
+          quoteMark: 'rgba(44, 34, 30, 0.22)',
+          divider: 'rgba(214, 199, 182, 0.85)',
+          innerFrame: 'rgba(200, 183, 162, 0.55)'
         },
         'dark-walnut': {
           bg: '#261D18',
           text: '#F3ECE4',
-          secondary: '#D6C8B8',
-          muted: '#A8988A',
-          border: '#3B2E26',
-          innerFrame: '#4A3B32',
-          divider: '#4A3B32',
-          quoteMark: 'rgba(243, 236, 228, 0.18)'
+          secondary: '#C9BBAE',
+          muted: '#A69587',
+          quoteMark: 'rgba(243, 236, 228, 0.22)',
+          divider: 'rgba(92, 74, 63, 0.85)',
+          innerFrame: 'rgba(110, 88, 75, 0.55)'
         }
       };
 
       const SIZE_CONFIG = {
-        sm: { previewClass: 'text-[15px]', canvasQuoteSize: 44, canvasLineHeight: 78, canvasNoteSize: 34, canvasNoteLineHeight: 58 },
-        md: { previewClass: 'text-[17px]', canvasQuoteSize: 50, canvasLineHeight: 88, canvasNoteSize: 36, canvasNoteLineHeight: 62 },
-        lg: { previewClass: 'text-[19px]', canvasQuoteSize: 56, canvasLineHeight: 98, canvasNoteSize: 38, canvasNoteLineHeight: 66 }
+        sm: {
+          previewQuoteClass: 'text-[15px] leading-[1.8]',
+          canvasQuoteSize: 40,
+          canvasLineHeight: 72,
+          canvasNoteSize: 30,
+          canvasNoteLineHeight: 50
+        },
+        md: {
+          previewQuoteClass: 'text-[17px] leading-[1.85]',
+          canvasQuoteSize: 46,
+          canvasLineHeight: 84,
+          canvasNoteSize: 33,
+          canvasNoteLineHeight: 56
+        },
+        lg: {
+          previewQuoteClass: 'text-[19px] leading-[1.9]',
+          canvasQuoteSize: 52,
+          canvasLineHeight: 96,
+          canvasNoteSize: 36,
+          canvasNoteLineHeight: 62
+        }
       };
 
       let state = { ...DEFAULT_STATE };
@@ -301,51 +345,83 @@
         previewFooter: document.getElementById('previewFooter'),
         previewSource: document.getElementById('previewSource'),
         previewAuthor: document.getElementById('previewAuthor'),
-
         inputQuote: document.getElementById('inputQuote'),
         inputNote: document.getElementById('inputNote'),
         inputSource: document.getElementById('inputSource'),
         inputAuthor: document.getElementById('inputAuthor'),
+        recentBooksRow: document.getElementById('recentBooksRow'),
+        recentBooksList: document.getElementById('recentBooksList'),
+        btnPasteQuote: document.getElementById('btnPasteQuote'),
         inputOcrFile: document.getElementById('inputOcrFile'),
-
         ocrStatusBox: document.getElementById('ocrStatusBox'),
         ocrStatusText: document.getElementById('ocrStatusText'),
         ocrProgressPct: document.getElementById('ocrProgressPct'),
-
-        themeBtns: document.querySelectorAll('.theme-btn'),
-        fontBtns: document.querySelectorAll('.font-btn'),
-        sizeBtns: document.querySelectorAll('.size-btn'),
-
         btnForceRefresh: document.getElementById('btnForceRefresh'),
         btnRestoreExample: document.getElementById('btnRestoreExample'),
+        btnClearQuoteOnly: document.getElementById('btnClearQuoteOnly'),
         btnClearAll: document.getElementById('btnClearAll'),
         btnExportPng: document.getElementById('btnExportPng'),
         exportResultSection: document.getElementById('exportResultSection'),
         exportedImage: document.getElementById('exportedImage'),
         btnCloseExport: document.getElementById('btnCloseExport'),
-
         toastBanner: document.getElementById('toastBanner'),
-        toastText: document.getElementById('toastText')
+        toastText: document.getElementById('toastText'),
+        themeBtns: document.querySelectorAll('.theme-btn'),
+        fontBtns: document.querySelectorAll('.font-btn'),
+        sizeBtns: document.querySelectorAll('.size-btn')
       };
 
       function showToast(msg) {
+        if (!els.toastBanner || !els.toastText) return;
         els.toastText.textContent = msg;
         els.toastBanner.classList.remove('opacity-0');
+        els.toastBanner.classList.add('opacity-100');
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => {
+          els.toastBanner.classList.remove('opacity-100');
           els.toastBanner.classList.add('opacity-0');
-        }, 2200);
+        }, 2400);
+      }
+
+      function initPwaSupport() {
+        try {
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <rect width="512" height="512" rx="112" fill="#F5EFE6"/>
+            <rect x="36" y="36" width="440" height="440" rx="84" fill="none" stroke="#C8B7A2" stroke-width="10"/>
+            <text x="256" y="365" text-anchor="middle" font-family="Georgia, serif" font-weight="bold" font-size="340" fill="#2C221E">“</text>
+          </svg>`;
+          const iconUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+          const iconLink = document.getElementById('appleTouchIcon');
+          if (iconLink) iconLink.href = iconUri;
+
+          const manifest = {
+            name: '阅读摘录卡片',
+            short_name: '阅读卡片',
+            start_url: './',
+            display: 'standalone',
+            background_color: '#F7F6F2',
+            theme_color: '#F7F6F2',
+            icons: [
+              { src: iconUri, sizes: '512x512', type: 'image/svg+xml' }
+            ]
+          };
+          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          const manifestLink = document.getElementById('appManifest');
+          if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
+        } catch (e) {
+          console.warn('PWA 配置初始化跳过:', e);
+        }
       }
 
       function loadState() {
         try {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved);
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
             state = { ...DEFAULT_STATE, ...parsed };
           }
         } catch (e) {
-          console.warn('读取本地缓存失败:', e);
+          state = { ...DEFAULT_STATE };
         }
       }
 
@@ -353,8 +429,15 @@
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (e) {
-          console.warn('保存本地缓存失败:', e);
+          console.warn('保存草稿失败:', e);
         }
+      }
+
+      function formatBookTitle(raw) {
+        const trimmed = (raw || '').trim();
+        if (!trimmed) return '';
+        if (trimmed.startsWith('《') && trimmed.endsWith('》')) return trimmed;
+        return `《${trimmed.replace(/^《|》$/g, '')}》`;
       }
 
       function syncFormInputs() {
@@ -364,23 +447,14 @@
         els.inputAuthor.value = state.author;
       }
 
-      function formatBookTitle(raw) {
-        const trimmed = (raw || '').trim();
-        if (!trimmed) return '';
-        if (trimmed.startsWith('《') && trimmed.endsWith('》')) return trimmed;
-        return `《${trimmed}》`;
-      }
-
       function renderPreview() {
         const theme = THEMES[state.theme] || THEMES.white;
         const sizeCfg = SIZE_CONFIG[state.size] || SIZE_CONFIG.md;
 
-        // 卡片背景与主色
         els.previewCard.style.backgroundColor = theme.bg;
         els.previewCard.style.color = theme.text;
-        els.previewCard.style.borderColor = theme.border;
+        els.previewQuoteMark.style.color = theme.quoteMark;
 
-        // 内嵌细框
         if (theme.innerFrame) {
           els.previewInnerFrame.classList.remove('hidden');
           els.previewInnerFrame.style.borderColor = theme.innerFrame;
@@ -388,15 +462,17 @@
           els.previewInnerFrame.classList.add('hidden');
         }
 
-        // 引号颜色
-        els.previewQuoteMark.style.color = theme.quoteMark;
+        const fontClass = state.font === 'sans' ? 'font-card-sans' : 'font-card-serif';
+        const trimmedQuote = state.quote.trim();
 
-        // 字体与字号
-        els.previewQuote.classList.remove('font-card-serif', 'font-card-sans', 'text-[15px]', 'text-[17px]', 'text-[19px]');
-        els.previewQuote.classList.add(state.font === 'sans' ? 'font-card-sans' : 'font-card-serif', sizeCfg.previewClass);
-        els.previewQuote.textContent = state.quote.trim() || '在此输入阅读摘录内容...';
+        els.previewQuote.className = `${fontClass} ${sizeCfg.previewQuoteClass} tracking-[0.02em] whitespace-pre-wrap break-words focus:outline-none min-h-[3em]`;
+        els.previewQuote.style.color = trimmedQuote ? theme.text : theme.muted;
+        els.previewQuote.style.opacity = '1';
 
-        // 批注区块
+        if (document.activeElement !== els.previewQuote) {
+          els.previewQuote.textContent = trimmedQuote ? state.quote : '';
+        }
+
         const trimmedNote = state.note.trim();
         if (trimmedNote) {
           els.previewNoteBlock.classList.remove('hidden');
@@ -407,9 +483,8 @@
           els.previewNoteBlock.classList.add('hidden');
         }
 
-        // 落款区块
         const formattedSource = formatBookTitle(state.source);
-        const trimmedAuthor = (state.author || '').trim();
+        const trimmedAuthor = state.author.trim();
         if (formattedSource || trimmedAuthor) {
           els.previewFooter.classList.remove('hidden');
           els.previewFooter.style.color = theme.muted;
@@ -419,7 +494,6 @@
           els.previewFooter.classList.add('hidden');
         }
 
-        // 同步按钮高亮状态
         els.themeBtns.forEach(btn => {
           btn.classList.toggle('active', btn.dataset.theme === state.theme);
         });
@@ -431,7 +505,273 @@
         });
       }
 
-      // 中英文混排智能换行（不拆分英文单词）
+      function parseWeChatReadText(rawText) {
+        let text = (rawText || '').replace(/\r\n/g, '\n').trim();
+        let extractedSource = '';
+        let extractedAuthor = '';
+        let extractedNote = '';
+        let isWeChatRead = false;
+
+        // 1. 识别微信读书「目录 -> 笔记 -> 导出 -> 复制到剪贴板」格式
+        const exportHeaderRegex = /^《([^》]+)》\s*\n+([^\n]+)\n+\d+\s*个笔记[\s\S]*?◆\s*原文[:：]?\s*\n+([\s\S]+)$/;
+        const exportMatch = text.match(exportHeaderRegex);
+        if (exportMatch) {
+          isWeChatRead = true;
+          extractedSource = (exportMatch[1] || '').trim();
+          extractedAuthor = (exportMatch[2] || '').trim();
+          text = (exportMatch[3] || '').trim();
+        }
+
+        // 2. 识别单条分享/想法复制末尾的「—— 来自《书名》作者」
+        const bookAttrRegex = /\n+\s*[—\-－]{1,4}\s*来自\s*《([^》]+)》\s*([^\n]*)\s*$/;
+        const bookMatch = text.match(bookAttrRegex);
+        if (bookMatch) {
+          isWeChatRead = true;
+          extractedSource = (bookMatch[1] || '').trim();
+          extractedAuthor = (bookMatch[2] || '').trim();
+          text = text.slice(0, bookMatch.index).trim();
+        } else {
+          const plainAttrRegex = /\n+\s*[—\-－]{1,4}\s*来自\s+([^\n]+)\s*$/;
+          const plainMatch = text.match(plainAttrRegex);
+          if (plainMatch) {
+            isWeChatRead = true;
+            extractedSource = (plainMatch[1] || '').trim();
+            text = text.slice(0, plainMatch.index).trim();
+          }
+        }
+
+        // 3. 识别想法 + 「◆ 原文」结构
+        const originSplitRegex = /\n*\s*◆\s*原文[:：]?\s*\n*/;
+        if (originSplitRegex.test(text)) {
+          const parts = text.split(originSplitRegex);
+          if (parts.length >= 2) {
+            isWeChatRead = true;
+            if (!extractedNote) extractedNote = parts[0].trim();
+            text = parts.slice(1).join('\n').trim();
+          }
+        } else {
+          const inlineNoteRegex = /\n+\s*(?:想法|批注)[:：]\s*([^\n]+)\s*$/;
+          const noteMatch = text.match(inlineNoteRegex);
+          if (noteMatch && isWeChatRead) {
+            extractedNote = (noteMatch[1] || '').trim();
+            text = text.slice(0, noteMatch.index).trim();
+          }
+        }
+
+        return {
+          quote: text,
+          note: extractedNote,
+          source: extractedSource,
+          author: extractedAuthor,
+          isWeChatRead
+        };
+      }
+
+      function applySmartText(rawText) {
+        const parsed = parseWeChatReadText(rawText);
+        if (!parsed.quote && !parsed.note) {
+          showToast('剪贴板里没有可用文字');
+          return;
+        }
+        state.quote = parsed.quote;
+        if (parsed.note) state.note = parsed.note;
+        if (parsed.source) state.source = parsed.source;
+        if (parsed.author) state.author = parsed.author;
+
+        syncFormInputs();
+        saveState();
+        renderPreview();
+
+        if (parsed.isWeChatRead && (parsed.source || parsed.author)) {
+          showToast('已自动识别并拆分书名与作者');
+        } else {
+          showToast('已填入摘录内容');
+        }
+      }
+
+      function getRecentBooks() {
+        try {
+          const raw = localStorage.getItem(RECENT_BOOKS_KEY);
+          const list = raw ? JSON.parse(raw) : [];
+          return Array.isArray(list) ? list : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function saveRecentBook(source, author) {
+        const cleanSource = (source || '').trim().replace(/^《|》$/g, '');
+        const cleanAuthor = (author || '').trim();
+        if (!cleanSource && !cleanAuthor) return;
+
+        try {
+          let list = getRecentBooks().filter(
+            item => !(item.source === cleanSource && item.author === cleanAuthor)
+          );
+          list.unshift({ source: cleanSource, author: cleanAuthor });
+          list = list.slice(0, 5);
+          localStorage.setItem(RECENT_BOOKS_KEY, JSON.stringify(list));
+          renderRecentBooks();
+        } catch (e) {
+          console.warn('保存最近书目失败:', e);
+        }
+      }
+
+      function removeRecentBook(index) {
+        try {
+          const list = getRecentBooks();
+          list.splice(index, 1);
+          localStorage.setItem(RECENT_BOOKS_KEY, JSON.stringify(list));
+          renderRecentBooks();
+        } catch (e) {
+          console.warn('删除最近书目失败:', e);
+        }
+      }
+
+      function renderRecentBooks() {
+        const list = getRecentBooks();
+        if (!list.length) {
+          els.recentBooksRow.classList.add('hidden');
+          els.recentBooksList.innerHTML = '';
+          return;
+        }
+        els.recentBooksRow.classList.remove('hidden');
+        els.recentBooksList.innerHTML = '';
+
+        list.forEach((item, idx) => {
+          const chip = document.createElement('div');
+          chip.className = 'inline-flex items-center rounded-lg border border-stone-200 bg-stone-50 text-xs text-stone-700 overflow-hidden';
+
+          const applyBtn = document.createElement('button');
+          applyBtn.type = 'button';
+          applyBtn.className = 'px-2 py-1 hover:bg-stone-100 active:bg-stone-200 transition truncate max-w-[180px]';
+          const labelParts = [];
+          if (item.source) labelParts.push(`《${item.source}》`);
+          if (item.author) labelParts.push(item.author);
+          applyBtn.textContent = labelParts.join(' · ');
+          applyBtn.addEventListener('click', () => {
+            state.source = item.source;
+            state.author = item.author;
+            syncFormInputs();
+            saveState();
+            renderPreview();
+            showToast('已填入书名与作者');
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.ariaLabel = '删除此书目';
+          delBtn.className = 'px-1.5 py-1 text-stone-400 hover:text-stone-700 border-l border-stone-200/70';
+          delBtn.textContent = '×';
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            removeRecentBook(idx);
+          });
+
+          chip.appendChild(applyBtn);
+          chip.appendChild(delBtn);
+          els.recentBooksList.appendChild(chip);
+        });
+      }
+
+      function compressImageForOcr(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+              const maxWidth = 1600;
+              let w = img.width;
+              let h = img.height;
+              if (w > maxWidth) {
+                h = Math.round((h * maxWidth) / w);
+                w = maxWidth;
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#FFFFFF';
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL('image/jpeg', 0.85));
+            };
+            img.onerror = reject;
+            img.src = e.target.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function ensureTesseractLoaded() {
+        if (window.Tesseract) return Promise.resolve(window.Tesseract);
+        return new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+          script.onload = () => resolve(window.Tesseract);
+          script.onerror = () => reject(new Error('OCR 引擎加载失败，请检查网络连接'));
+          document.head.appendChild(script);
+        });
+      }
+
+      async function handleOcrFile(file) {
+        if (!file) return;
+        els.ocrStatusBox.classList.remove('hidden');
+        els.ocrStatusText.textContent = '正在准备本地识字引擎...';
+        els.ocrProgressPct.textContent = '5%';
+
+        try {
+          const [Tesseract, dataUrl] = await Promise.all([
+            ensureTesseractLoaded(),
+            compressImageForOcr(file)
+          ]);
+
+          els.ocrStatusText.textContent = '正在识别图片中的文字...';
+          const result = await Tesseract.recognize(dataUrl, 'chi_sim+eng', {
+            logger: (m) => {
+              if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+                const pct = Math.max(10, Math.min(99, Math.round(m.progress * 100)));
+                els.ocrProgressPct.textContent = `${pct}%`;
+              }
+            }
+          });
+
+          els.ocrProgressPct.textContent = '100%';
+          let extracted = (result && result.data && result.data.text) ? result.data.text : '';
+          extracted = extracted
+            .replace(/([\u4e00-\u9fa5])\s+([\u4e00-\u9fa5])/g, '$1$2')
+            .replace(/([\u4e00-\u9fa5])\s+([，。！？；：、“”‘’（）《》])/g, '$1$2')
+            .replace(/([，。！？；：、“”‘’（）《》])\s+([\u4e00-\u9fa5])/g, '$1$2')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+
+          if (!extracted) {
+            showToast('未识别出清晰文字，请尝试更清晰的图片');
+          } else {
+            const currentTrimmed = state.quote.trim();
+            const isPlaceholderOrExample = !currentTrimmed || currentTrimmed === EXAMPLE_STATE.quote;
+            if (isPlaceholderOrExample) {
+              state.quote = extracted;
+            } else {
+              state.quote = `${currentTrimmed}\n${extracted}`;
+            }
+            syncFormInputs();
+            saveState();
+            renderPreview();
+            showToast('文字识别完成');
+          }
+        } catch (err) {
+          console.error(err);
+          showToast(err.message || '识字失败，请稍后重试');
+        } finally {
+          setTimeout(() => {
+            els.ocrStatusBox.classList.add('hidden');
+          }, 800);
+          els.inputOcrFile.value = '';
+        }
+      }
+
       function wrapMixedText(ctx, text, maxWidth) {
         const paragraphs = text.split(/\r?\n/);
         const lines = [];
@@ -441,7 +781,6 @@
             lines.push('');
             return;
           }
-          // 将文本切分为：连续英文/数字单词、空格、单个中文字符或标点
           const tokens = para.match(/[A-Za-z0-9_'-]+|\s+|./g) || [];
           let currentLine = '';
 
@@ -464,8 +803,11 @@
         return lines;
       }
 
-      // 3x 高清 Canvas 渲染导出
       function generateHighResPng() {
+        if (!state.quote.trim()) {
+          showToast('请先输入或识别摘录文字');
+          return;
+        }
         try {
           const theme = THEMES[state.theme] || THEMES.white;
           const sizeCfg = SIZE_CONFIG[state.size] || SIZE_CONFIG.md;
@@ -484,7 +826,7 @@
           const measureCanvas = document.createElement('canvas');
           const mctx = measureCanvas.getContext('2d');
 
-          const quoteText = state.quote.trim() || '在此输入阅读摘录内容...';
+          const quoteText = state.quote.trim();
           mctx.font = `400 ${sizeCfg.canvasQuoteSize}px ${fontFamily}`;
           const quoteLines = wrapMixedText(mctx, quoteText, contentWidth);
 
@@ -499,7 +841,6 @@
           const trimmedAuthor = (state.author || '').trim();
           const hasFooter = Boolean(formattedSource || trimmedAuthor);
 
-          // 计算总高度
           const quoteMarkHeight = 84;
           const quoteBlockHeight = quoteLines.length * sizeCfg.canvasLineHeight;
           const noteSectionHeight = noteLines.length > 0
@@ -517,11 +858,9 @@
           canvas.height = totalHeight;
           const ctx = canvas.getContext('2d');
 
-          // 1. 绘制背景
           ctx.fillStyle = theme.bg;
           ctx.fillRect(0, 0, width, totalHeight);
 
-          // 2. 绘制浅木色/胡桃木色内嵌细框
           if (theme.innerFrame) {
             ctx.strokeStyle = theme.innerFrame;
             ctx.lineWidth = 3;
@@ -530,14 +869,12 @@
 
           let cursorY = padTop;
 
-          // 3. 绘制装饰引号
           ctx.fillStyle = theme.quoteMark;
           ctx.font = '700 112px Georgia, serif';
           ctx.textBaseline = 'top';
           ctx.fillText('“', padX - 6, cursorY - 14);
           cursorY += quoteMarkHeight;
 
-          // 4. 绘制原文摘录
           ctx.fillStyle = theme.text;
           ctx.font = `400 ${sizeCfg.canvasQuoteSize}px ${fontFamily}`;
           quoteLines.forEach(line => {
@@ -545,7 +882,6 @@
             cursorY += sizeCfg.canvasLineHeight;
           });
 
-          // 5. 绘制个人批注（如果非空）
           if (noteLines.length > 0) {
             cursorY += 48;
             ctx.strokeStyle = theme.divider;
@@ -564,7 +900,6 @@
             });
           }
 
-          // 6. 绘制书名与作者落款
           if (hasFooter) {
             const footerY = totalHeight - padBottom - 36;
             ctx.fillStyle = theme.muted;
@@ -584,144 +919,15 @@
           els.exportedImage.src = dataUrl;
           els.exportResultSection.classList.remove('hidden');
           els.exportResultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          saveRecentBook(state.source, state.author);
           showToast('高清卡片已生成，长按图片即可保存');
         } catch (err) {
-          console.error('导出卡片失败:', err);
-          showToast('导出失败，请重试');
-        }
-      }
-
-      // 动态加载 Tesseract.js 执行本地 OCR 识字
-      let tesseractLoadPromise = null;
-      function ensureTesseract() {
-        if (window.Tesseract) return Promise.resolve(window.Tesseract);
-        if (tesseractLoadPromise) return tesseractLoadPromise;
-
-        tesseractLoadPromise = new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-          script.onload = () => resolve(window.Tesseract);
-          script.onerror = () => reject(new Error('OCR 识别引擎加载失败，请检查网络连接'));
-          document.head.appendChild(script);
-        });
-        return tesseractLoadPromise;
-      }
-
-      // 本地压缩并增强图片对比度以提高识别准确率
-      function preprocessImageForOcr(file) {
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = (e) => {
-            const img = new Image();
-            img.onload = () => {
-              const maxDim = 1600;
-              let w = img.width;
-              let h = img.height;
-              if (w > maxDim || h > maxDim) {
-                if (w > h) {
-                  h = Math.round((h * maxDim) / w);
-                  w = maxDim;
-                } else {
-                  w = Math.round((w * maxDim) / h);
-                  h = maxDim;
-                }
-              }
-              const canvas = document.createElement('canvas');
-              canvas.width = w;
-              canvas.height = h;
-              const ctx = canvas.getContext('2d');
-              ctx.fillStyle = '#FFFFFF';
-              ctx.fillRect(0, 0, w, h);
-              ctx.drawImage(img, 0, 0, w, h);
-              resolve(canvas.toDataURL('image/jpeg', 0.9));
-            };
-            img.onerror = () => reject(new Error('图片读取失败'));
-            img.src = e.target.result;
-          };
-          reader.onerror = () => reject(new Error('文件读取失败'));
-          reader.readAsDataURL(file);
-        });
-      }
-
-      async function handleOcrFileChange(event) {
-        const file = event.target.files && event.target.files[0];
-        if (!file) return;
-
-        els.ocrStatusBox.classList.remove('hidden');
-        els.ocrStatusText.textContent = '正在加载本地识字引擎...';
-        els.ocrProgressPct.textContent = '0%';
-
-        try {
-          const [Tesseract, processedDataUrl] = await Promise.all([
-            ensureTesseract(),
-            preprocessImageForOcr(file)
-          ]);
-
-          els.ocrStatusText.textContent = '正在识别书页文字（纯本地处理）...';
-
-          const worker = await Tesseract.createWorker('chi_sim+eng', 1, {
-            logger: m => {
-              if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-                els.ocrProgressPct.textContent = `${Math.round(m.progress * 100)}%`;
-              }
-            }
-          });
-
-          const { data: { text } } = await worker.recognize(processedDataUrl);
-          await worker.terminate();
-
-          // 清理汉字之间的多余空格，保留英文单词空格
-          const cleaned = (text || '')
-            .replace(/([\u4e00-\u9fa5])\s+([\u4e00-\u9fa5])/g, '$1$2')
-            .replace(/([\u4e00-\u9fa5])\s+([，。！？；：、“”‘’（）])/g, '$1$2')
-            .replace(/([，。！？；：、“”‘’（）])\s+([\u4e00-\u9fa5])/g, '$1$2')
-            .replace(/\n{3,}/g, '\n\n')
-            .trim();
-
-          if (cleaned) {
-            const currentVal = els.inputQuote.value.trim();
-            state.quote = currentVal ? `${currentVal}\n\n${cleaned}` : cleaned;
-            els.inputQuote.value = state.quote;
-            saveState();
-            renderPreview();
-            showToast('文字识别完成，已填入摘录框');
-          } else {
-            showToast('未识别到清晰文字，请尝试拍近一些');
-          }
-        } catch (err) {
-          console.error('OCR 错误:', err);
-          showToast(err.message || '识字失败，请重试');
-        } finally {
-          els.ocrStatusBox.classList.add('hidden');
-          els.inputOcrFile.value = '';
+          console.error(err);
+          showToast('生成图片失败，请重试');
         }
       }
 
       function bindEvents() {
-        els.inputQuote.addEventListener('input', (e) => {
-          state.quote = e.target.value;
-          saveState();
-          renderPreview();
-        });
-
-        els.inputNote.addEventListener('input', (e) => {
-          state.note = e.target.value;
-          saveState();
-          renderPreview();
-        });
-
-        els.inputSource.addEventListener('input', (e) => {
-          state.source = e.target.value;
-          saveState();
-          renderPreview();
-        });
-
-        els.inputAuthor.addEventListener('input', (e) => {
-          state.author = e.target.value;
-          saveState();
-          renderPreview();
-        });
-
         els.themeBtns.forEach(btn => {
           btn.addEventListener('click', () => {
             state.theme = btn.dataset.theme;
@@ -746,36 +952,132 @@
           });
         });
 
-        els.inputOcrFile.addEventListener('change', handleOcrFileChange);
+        els.inputQuote.addEventListener('input', (e) => {
+          state.quote = e.target.value;
+          saveState();
+          renderPreview();
+        });
+
+        els.previewQuote.addEventListener('input', () => {
+          const raw = els.previewQuote.innerText.replace(/\r\n/g, '\n');
+          state.quote = raw === '\n' ? '' : raw;
+          if (!state.quote.trim()) {
+            els.previewQuote.innerHTML = '';
+          }
+          els.inputQuote.value = state.quote;
+          saveState();
+          renderPreview();
+        });
+
+        els.previewQuote.addEventListener('paste', (e) => {
+          e.preventDefault();
+          const pasted = (e.clipboardData || window.clipboardData)?.getData('text/plain') || '';
+          if (!pasted) return;
+          const parsed = parseWeChatReadText(pasted);
+          if (parsed.isWeChatRead) {
+            els.previewQuote.blur();
+            applySmartText(pasted);
+          } else {
+            document.execCommand('insertText', false, pasted);
+          }
+        });
+
+        els.previewCard.addEventListener('click', (e) => {
+          if (e.target === els.previewCard || e.target === els.previewQuoteMark) {
+            els.previewQuote.focus();
+          }
+        });
+
+        els.inputQuote.addEventListener('paste', (e) => {
+          const pasted = (e.clipboardData || window.clipboardData)?.getData('text');
+          if (!pasted) return;
+          const parsed = parseWeChatReadText(pasted);
+          if (parsed.isWeChatRead) {
+            e.preventDefault();
+            applySmartText(pasted);
+          }
+        });
+
+        els.inputNote.addEventListener('input', (e) => {
+          state.note = e.target.value;
+          saveState();
+          renderPreview();
+        });
+
+        els.inputSource.addEventListener('input', (e) => {
+          state.source = e.target.value;
+          saveState();
+          renderPreview();
+        });
+
+        els.inputAuthor.addEventListener('input', (e) => {
+          state.author = e.target.value;
+          saveState();
+          renderPreview();
+        });
+
+        els.btnPasteQuote.addEventListener('click', async () => {
+          try {
+            if (navigator.clipboard && navigator.clipboard.readText) {
+              const clipText = await navigator.clipboard.readText();
+              if (clipText) {
+                applySmartText(clipText);
+                return;
+              }
+            }
+            els.inputQuote.focus();
+            showToast('请长按输入框选择「粘贴」');
+          } catch (err) {
+            els.inputQuote.focus();
+            showToast('请长按输入框选择「粘贴」');
+          }
+        });
+
+        els.inputOcrFile.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) handleOcrFile(file);
+        });
 
         els.btnForceRefresh.addEventListener('click', () => {
-          showToast('正在检查并刷新最新版本...');
+          showToast('正在拉取最新版本...');
           setTimeout(() => {
             const cleanUrl = window.location.href.split('?')[0];
             window.location.replace(`${cleanUrl}?v=${Date.now()}`);
-          }, 300);
+          }, 250);
         });
 
         els.btnRestoreExample.addEventListener('click', () => {
-          state.quote = DEFAULT_STATE.quote;
-          state.note = DEFAULT_STATE.note;
-          state.source = DEFAULT_STATE.source;
-          state.author = DEFAULT_STATE.author;
+          state = {
+            ...state,
+            ...EXAMPLE_STATE
+          };
           syncFormInputs();
           saveState();
           renderPreview();
-          showToast('已恢复示例内容');
+          showToast('已填入示例内容');
+        });
+
+        els.btnClearQuoteOnly.addEventListener('click', () => {
+          state.quote = '';
+          state.note = '';
+          syncFormInputs();
+          saveState();
+          renderPreview();
+          showToast('已清空摘录与批注，保留书名与作者');
         });
 
         els.btnClearAll.addEventListener('click', () => {
-          state.quote = '';
-          state.note = '';
-          state.source = '';
-          state.author = '';
+          state = {
+            ...state,
+            quote: '',
+            note: '',
+            source: '',
+            author: ''
+          };
           syncFormInputs();
           saveState();
           renderPreview();
-          showToast('已清空内容');
+          showToast('已清空全部内容');
         });
 
         els.btnExportPng.addEventListener('click', generateHighResPng);
@@ -785,61 +1087,10 @@
         });
       }
 
-      // 动态生成手机桌面图标与独立应用清单
-      function initPwaSupport() {
-        try {
-          const iconCanvas = document.createElement('canvas');
-          iconCanvas.width = 180;
-          iconCanvas.height = 180;
-          const ictx = iconCanvas.getContext('2d');
-
-          ictx.fillStyle = '#F4EDE2';
-          ictx.fillRect(0, 0, 180, 180);
-          ictx.strokeStyle = '#DECFC0';
-          ictx.lineWidth = 4;
-          ictx.strokeRect(14, 14, 152, 152);
-
-          ictx.fillStyle = '#2A201A';
-          ictx.font = 'bold 96px Georgia, serif';
-          ictx.textAlign = 'center';
-          ictx.textBaseline = 'middle';
-          ictx.fillText('“', 90, 108);
-
-          const iconDataUrl = iconCanvas.toDataURL('image/png');
-          const appleIconLink = document.getElementById('appleTouchIcon');
-          if (appleIconLink) {
-            appleIconLink.href = iconDataUrl;
-          }
-
-          const manifestObj = {
-            name: '阅读摘录与简约卡片生成器',
-            short_name: '阅读卡片',
-            start_url: '.',
-            display: 'standalone',
-            background_color: '#F7F6F2',
-            theme_color: '#F7F6F2',
-            icons: [
-              {
-                src: iconDataUrl,
-                sizes: '180x180',
-                type: 'image/png'
-              }
-            ]
-          };
-
-          const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/json' });
-          const manifestLink = document.getElementById('appManifest');
-          if (manifestLink) {
-            manifestLink.href = URL.createObjectURL(blob);
-          }
-        } catch (e) {
-          console.warn('PWA 图标初始化跳过:', e);
-        }
-      }
-
       initPwaSupport();
       loadState();
       syncFormInputs();
+      renderRecentBooks();
       renderPreview();
       bindEvents();
     })();
