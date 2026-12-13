@@ -53,6 +53,12 @@
       opacity: 0.48;
       pointer-events: none;
     }
+    .crop-box-mask {
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.65);
+    }
+    .crop-handle {
+      touch-action: none;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center">
@@ -251,6 +257,89 @@
 
   </main>
 
+  <!-- 图片框选裁剪弹窗（识字前只框选文字区域，避开插画与页边） -->
+  <div id="ocrCropModal" class="hidden fixed inset-0 z-50 bg-stone-950/95 text-white flex flex-col select-none" style="padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);">
+    <!-- 顶部栏：取消 + 识别语言切换 + 识别全图 -->
+    <div class="px-4 py-3 flex items-center justify-between gap-2 border-b border-white/10 shrink-0">
+      <button id="btnCropCancel" type="button" class="px-2.5 py-1.5 text-xs text-stone-300 bg-white/10 rounded-lg active:scale-95 transition">
+        取消
+      </button>
+
+      <!-- 识字语言切换 -->
+      <div class="inline-flex items-center p-0.5 rounded-lg bg-white/10 border border-white/10 text-xs">
+        <button type="button" data-ocr-lang="chi_sim+eng" class="ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition bg-amber-100 text-stone-900">
+          中英混合
+        </button>
+        <button type="button" data-ocr-lang="nld+eng" class="ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition text-stone-300">
+          外文 (荷/英)
+        </button>
+      </div>
+
+      <button id="btnCropFullImage" type="button" class="px-2.5 py-1.5 text-xs text-stone-300 bg-white/10 rounded-lg active:scale-95 transition">
+        识别全图
+      </button>
+    </div>
+
+    <!-- 中间图片与可拖拽裁剪框 -->
+    <div class="flex-1 min-h-0 flex items-center justify-center p-4 overflow-hidden">
+      <div id="cropImageWrapper" class="relative inline-block max-w-full max-h-full leading-none">
+        <img id="cropPreviewImg" alt="待框选识字图片" class="block max-w-full max-h-[66vh] w-auto h-auto object-contain pointer-events-none select-none" />
+
+        <!-- 裁剪框 -->
+        <div id="cropBox" data-handle="move" class="crop-handle crop-box-mask absolute border-2 border-amber-200 cursor-move" style="left: 8%; top: 32%; width: 84%; height: 36%;">
+          <!-- 三分线辅助网格 -->
+          <div class="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
+            <div class="border-r border-b border-white/20"></div>
+            <div class="border-r border-b border-white/20"></div>
+            <div class="border-b border-white/20"></div>
+            <div class="border-r border-b border-white/20"></div>
+            <div class="border-r border-b border-white/20"></div>
+            <div class="border-b border-white/20"></div>
+            <div class="border-r border-white/20"></div>
+            <div class="border-r border-white/20"></div>
+            <div></div>
+          </div>
+
+          <!-- 四条边拖拽热区 -->
+          <div data-handle="n" class="crop-handle absolute -top-3 left-4 right-4 h-6 cursor-ns-resize flex items-center justify-center">
+            <span class="w-8 h-1 rounded-full bg-amber-200 shadow"></span>
+          </div>
+          <div data-handle="s" class="crop-handle absolute -bottom-3 left-4 right-4 h-6 cursor-ns-resize flex items-center justify-center">
+            <span class="w-8 h-1 rounded-full bg-amber-200 shadow"></span>
+          </div>
+          <div data-handle="w" class="crop-handle absolute -left-3 top-4 bottom-4 w-6 cursor-ew-resize flex items-center justify-center">
+            <span class="h-8 w-1 rounded-full bg-amber-200 shadow"></span>
+          </div>
+          <div data-handle="e" class="crop-handle absolute -right-3 top-4 bottom-4 w-6 cursor-ew-resize flex items-center justify-center">
+            <span class="h-8 w-1 rounded-full bg-amber-200 shadow"></span>
+          </div>
+
+          <!-- 四个角标拖拽热区 -->
+          <div data-handle="nw" class="crop-handle absolute -top-3 -left-3 w-8 h-8 cursor-nwse-resize flex items-start justify-start p-1.5">
+            <span class="w-3.5 h-3.5 border-t-[3px] border-l-[3px] border-white"></span>
+          </div>
+          <div data-handle="ne" class="crop-handle absolute -top-3 -right-3 w-8 h-8 cursor-nesw-resize flex items-start justify-end p-1.5">
+            <span class="w-3.5 h-3.5 border-t-[3px] border-r-[3px] border-white"></span>
+          </div>
+          <div data-handle="sw" class="crop-handle absolute -bottom-3 -left-3 w-8 h-8 cursor-nesw-resize flex items-end justify-start p-1.5">
+            <span class="w-3.5 h-3.5 border-b-[3px] border-l-[3px] border-white"></span>
+          </div>
+          <div data-handle="se" class="crop-handle absolute -bottom-3 -right-3 w-8 h-8 cursor-nwse-resize flex items-end justify-end p-1.5">
+            <span class="w-3.5 h-3.5 border-b-[3px] border-r-[3px] border-white"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部提示与确认按钮 -->
+    <div class="px-4 pt-2 pb-4 border-t border-white/10 space-y-2.5 shrink-0">
+      <p class="text-center text-xs text-stone-300">拖动白框只框住文字段落（避开插画与花边），外文书请点上方「外文 (荷/英)」</p>
+      <button id="btnCropConfirm" type="button" class="w-full py-3 px-4 rounded-xl bg-amber-100 text-stone-900 font-semibold text-sm active:scale-[0.99] transition">
+        确认框选并识字
+      </button>
+    </div>
+  </div>
+
   <!-- 轻提示 Toast -->
   <div id="toastBanner" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
     <div id="toastText" class="px-4 py-2 rounded-full bg-stone-900/90 text-white text-xs shadow-lg whitespace-nowrap"></div>
@@ -260,75 +349,76 @@
     (function () {
       const STORAGE_KEY = 'reading_card_generator_v1';
       const RECENT_BOOKS_KEY = 'reading_card_recent_books_v1';
+      const OCR_LANG_KEY = 'reading_card_ocr_lang_v1';
 
       const DEFAULT_STATE = {
+        theme: 'white',
+        font: 'serif',
+        size: 'md',
         quote: '',
         note: '',
         source: '',
-        author: '',
-        theme: 'white',
-        font: 'serif',
-        size: 'md'
+        author: ''
       };
 
       const EXAMPLE_STATE = {
-        quote: '我们不应该再继续使用那些一分为二的简单标签了。当我把数据展示给我的学生们看时，我能够证明给他们看，这个世界是不可以被一分为二的。',
-        note: '用事实与数据对抗本能的二元对立思维。',
-        source: '事实',
-        author: '汉斯·罗斯林'
+        quote: '我们阅读，是为了知道自己并不孤单。文字在纸页上安静地等待，直到某双眼睛与它相遇，才重新获得呼吸与温度。',
+        note: '在碎片化的信息流之外，保留一段慢下来与自己对话的时间。',
+        source: '阅读与独处',
+        author: '随笔集 · P.18'
       };
 
       const THEMES = {
-        'white': {
+        white: {
           bg: '#FFFFFF',
           text: '#1C1917',
-          secondary: '#57534E',
+          quoteMark: '#1C1917',
+          innerFrame: null,
           muted: '#78716C',
-          quoteMark: 'rgba(28, 25, 23, 0.22)',
-          divider: 'rgba(231, 229, 228, 0.95)',
-          innerFrame: null
+          divider: '#E7E5E4',
+          secondary: '#44403C'
         },
         'light-wood': {
           bg: '#F5EFE6',
           text: '#2C221E',
-          secondary: '#5C4B42',
-          muted: '#7D6A5E',
-          quoteMark: 'rgba(44, 34, 30, 0.22)',
-          divider: 'rgba(214, 199, 182, 0.85)',
-          innerFrame: 'rgba(200, 183, 162, 0.55)'
+          quoteMark: '#8C735B',
+          innerFrame: '#D6C7B2',
+          muted: '#7A6859',
+          divider: '#DFD3C3',
+          secondary: '#4E3E35'
         },
         'dark-walnut': {
           bg: '#261D18',
           text: '#F3ECE4',
-          secondary: '#C9BBAE',
-          muted: '#A69587',
-          quoteMark: 'rgba(243, 236, 228, 0.22)',
-          divider: 'rgba(92, 74, 63, 0.85)',
-          innerFrame: 'rgba(110, 88, 75, 0.55)'
+          quoteMark: '#B89F8D',
+          innerFrame: '#4A3B32',
+          muted: '#A89587',
+          divider: '#3E3028',
+          secondary: '#D6C8BC'
         }
       };
 
       const SIZE_CONFIG = {
         sm: {
           previewQuoteClass: 'text-[15px] leading-[1.8]',
-          canvasQuoteSize: 40,
-          canvasLineHeight: 72,
-          canvasNoteSize: 30,
-          canvasNoteLineHeight: 50
+          canvasQuoteSize: 42,
+          canvasLineHeight: 74,
+          canvasNoteSize: 32,
+          canvasNoteLineHeight: 54
         },
         md: {
           previewQuoteClass: 'text-[17px] leading-[1.85]',
-          canvasQuoteSize: 46,
+          canvasQuoteSize: 48,
           canvasLineHeight: 84,
-          canvasNoteSize: 33,
-          canvasNoteLineHeight: 56
+          canvasNoteSize: 36,
+          canvasNoteLineHeight: 60
         },
         lg: {
           previewQuoteClass: 'text-[19px] leading-[1.9]',
-          canvasQuoteSize: 52,
-          canvasLineHeight: 96,
-          canvasNoteSize: 36,
-          canvasNoteLineHeight: 62
+          canvasQuoteSize: 54,
+          canvasLineHeight: 94,
+          canvasNoteSize: 40,
+          canvasNoteLineHeight: 66
         }
       };
 
@@ -364,11 +454,37 @@
         exportResultSection: document.getElementById('exportResultSection'),
         exportedImage: document.getElementById('exportedImage'),
         btnCloseExport: document.getElementById('btnCloseExport'),
+        ocrCropModal: document.getElementById('ocrCropModal'),
+        cropImageWrapper: document.getElementById('cropImageWrapper'),
+        cropPreviewImg: document.getElementById('cropPreviewImg'),
+        cropBox: document.getElementById('cropBox'),
+        btnCropCancel: document.getElementById('btnCropCancel'),
+        btnCropFullImage: document.getElementById('btnCropFullImage'),
+        btnCropConfirm: document.getElementById('btnCropConfirm'),
+        ocrLangBtns: document.querySelectorAll('.ocr-lang-btn'),
         toastBanner: document.getElementById('toastBanner'),
         toastText: document.getElementById('toastText'),
         themeBtns: document.querySelectorAll('.theme-btn'),
         fontBtns: document.querySelectorAll('.font-btn'),
         sizeBtns: document.querySelectorAll('.size-btn')
+      };
+
+      let ocrLang = 'chi_sim+eng';
+      try {
+        const savedLang = localStorage.getItem(OCR_LANG_KEY);
+        if (savedLang === 'chi_sim+eng' || savedLang === 'nld+eng') {
+          ocrLang = savedLang;
+        }
+      } catch (e) {}
+
+      const cropState = {
+        img: null,
+        objectUrl: null,
+        box: { x: 0.08, y: 0.32, w: 0.84, h: 0.36 },
+        dragging: null,
+        startX: 0,
+        startY: 0,
+        startBox: null
       };
 
       function showToast(msg) {
@@ -674,34 +790,134 @@
         });
       }
 
-      function compressImageForOcr(file) {
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = (e) => {
-            const img = new Image();
-            img.onload = () => {
-              const maxWidth = 1600;
-              let w = img.width;
-              let h = img.height;
-              if (w > maxWidth) {
-                h = Math.round((h * maxWidth) / w);
-                w = maxWidth;
-              }
-              const canvas = document.createElement('canvas');
-              canvas.width = w;
-              canvas.height = h;
-              const ctx = canvas.getContext('2d');
-              ctx.fillStyle = '#FFFFFF';
-              ctx.fillRect(0, 0, w, h);
-              ctx.drawImage(img, 0, 0, w, h);
-              resolve(canvas.toDataURL('image/jpeg', 0.85));
-            };
-            img.onerror = reject;
-            img.src = e.target.result;
-          };
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
+      function updateOcrLangUI() {
+        els.ocrLangBtns.forEach(btn => {
+          const isActive = btn.dataset.ocrLang === ocrLang;
+          if (isActive) {
+            btn.className = 'ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition bg-amber-100 text-stone-900';
+          } else {
+            btn.className = 'ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition text-stone-300';
+          }
         });
+      }
+
+      function renderCropBox() {
+        const { x, y, w, h } = cropState.box;
+        els.cropBox.style.left = `${(x * 100).toFixed(2)}%`;
+        els.cropBox.style.top = `${(y * 100).toFixed(2)}%`;
+        els.cropBox.style.width = `${(w * 100).toFixed(2)}%`;
+        els.cropBox.style.height = `${(h * 100).toFixed(2)}%`;
+      }
+
+      function openCropModal(file) {
+        if (!file) return;
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          cropState.img = img;
+          cropState.objectUrl = objectUrl;
+          cropState.box = { x: 0.08, y: 0.32, w: 0.84, h: 0.36 };
+          els.cropPreviewImg.src = objectUrl;
+          updateOcrLangUI();
+          renderCropBox();
+          els.ocrCropModal.classList.remove('hidden');
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          showToast('无法读取该图片，请重试');
+          els.inputOcrFile.value = '';
+        };
+        img.src = objectUrl;
+      }
+
+      function closeCropModal() {
+        els.ocrCropModal.classList.add('hidden');
+        if (cropState.objectUrl) {
+          URL.revokeObjectURL(cropState.objectUrl);
+          cropState.objectUrl = null;
+        }
+        cropState.img = null;
+        cropState.dragging = null;
+        els.inputOcrFile.value = '';
+      }
+
+      function enhanceAndCropImage(img, box) {
+        const natW = img.naturalWidth || img.width;
+        const natH = img.naturalHeight || img.height;
+
+        const sx = Math.max(0, Math.round(box.x * natW));
+        const sy = Math.max(0, Math.round(box.y * natH));
+        const sw = Math.max(16, Math.min(natW - sx, Math.round(box.w * natW)));
+        const sh = Math.max(16, Math.min(natH - sy, Math.round(box.h * natH)));
+
+        // 小字区域适当放大到至少 1200px 宽，提升 Tesseract 识别精度
+        let scale = 1;
+        if (sw < 1200) {
+          scale = Math.min(2.2, 1200 / sw);
+        } else if (sw > 2000) {
+          scale = 2000 / sw;
+        }
+        const targetW = Math.round(sw * scale);
+        const targetH = Math.round(sh * scale);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+
+        // 灰度化 + 自动色阶增强（消除纸张阴影、提高文字对比度）
+        try {
+          const imgData = ctx.getImageData(0, 0, targetW, targetH);
+          const data = imgData.data;
+          const hist = new Uint32Array(256);
+          const pixelCount = targetW * targetH;
+
+          for (let i = 0; i < data.length; i += 4) {
+            const lum = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+            hist[lum]++;
+          }
+
+          let low = 0;
+          let high = 255;
+          let acc = 0;
+          const lowCut = pixelCount * 0.02;
+          const highCut = pixelCount * 0.80;
+
+          for (let v = 0; v < 256; v++) {
+            acc += hist[v];
+            if (acc >= lowCut) {
+              low = v;
+              break;
+            }
+          }
+          acc = 0;
+          for (let v = 0; v < 256; v++) {
+            acc += hist[v];
+            if (acc >= highCut) {
+              high = v;
+              break;
+            }
+          }
+
+          const span = Math.max(30, high - low);
+          for (let i = 0; i < data.length; i += 4) {
+            const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            let stretched = Math.round(((lum - low) / span) * 255);
+            if (stretched < 0) stretched = 0;
+            if (stretched > 255) stretched = 255;
+            data[i] = stretched;
+            data[i + 1] = stretched;
+            data[i + 2] = stretched;
+          }
+          ctx.putImageData(imgData, 0, 0);
+        } catch (e) {
+          console.warn('图像增强跳过:', e);
+        }
+
+        return canvas.toDataURL('image/png');
       }
 
       function ensureTesseractLoaded() {
@@ -715,20 +931,64 @@
         });
       }
 
-      async function handleOcrFile(file) {
-        if (!file) return;
+      function cleanExtractedOcrText(result, lang) {
+        let raw = '';
+        const lines = result && result.data && Array.isArray(result.data.lines) ? result.data.lines : [];
+
+        if (lines.length > 0) {
+          const validLines = lines
+            .filter(line => {
+              const t = (line.text || '').trim();
+              if (!t) return false;
+              const conf = typeof line.confidence === 'number' ? line.confidence : 80;
+              if (conf < 42) return false;
+              // 过滤只含标点符号、不含任何中英文/数字的噪点行
+              if (!/[\u4e00-\u9fa5A-Za-z0-9]/.test(t)) return false;
+              return true;
+            })
+            .map(line => (line.text || '').trim());
+          raw = validLines.join('\n');
+        } else {
+          raw = (result && result.data && result.data.text) ? result.data.text : '';
+        }
+
+        if (lang === 'nld+eng') {
+          // 外文段落：清理行尾孤立杂音符号，并将同一段内的软换行合并为顺畅句子
+          return raw
+            .replace(/[ \t]+[|<>«»\\\/&]+\s*$/gm, '')
+            .replace(/([a-zA-ZéèëêïîöôüûàáäâçñÉÈËÊÏÎÖÔÜÛÀÁÄÂÇÑ,;])\n+(?=[a-zà-ÿ])/g, '$1 ')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+        }
+
+        return raw
+          .replace(/([\u4e00-\u9fa5])\s+([\u4e00-\u9fa5])/g, '$1$2')
+          .replace(/([\u4e00-\u9fa5])\s+([，。！？；：、“”‘’（）《》])/g, '$1$2')
+          .replace(/([，。！？；：、“”‘’（）《》])\s+([\u4e00-\u9fa5])/g, '$1$2')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim();
+      }
+
+      async function runOcrOnCroppedRegion(useFullImage) {
+        if (!cropState.img) return;
+        const img = cropState.img;
+        const targetBox = useFullImage ? { x: 0, y: 0, w: 1, h: 1 } : { ...cropState.box };
+        const selectedLang = ocrLang;
+
+        const dataUrl = enhanceAndCropImage(img, targetBox);
+        closeCropModal();
+
         els.ocrStatusBox.classList.remove('hidden');
-        els.ocrStatusText.textContent = '正在准备本地识字引擎...';
+        els.ocrStatusText.textContent = selectedLang === 'nld+eng'
+          ? '正在加载外文识字引擎...'
+          : '正在准备本地识字引擎...';
         els.ocrProgressPct.textContent = '5%';
 
         try {
-          const [Tesseract, dataUrl] = await Promise.all([
-            ensureTesseractLoaded(),
-            compressImageForOcr(file)
-          ]);
+          const Tesseract = await ensureTesseractLoaded();
 
-          els.ocrStatusText.textContent = '正在识别图片中的文字...';
-          const result = await Tesseract.recognize(dataUrl, 'chi_sim+eng', {
+          els.ocrStatusText.textContent = '正在识别框选区域的文字...';
+          const result = await Tesseract.recognize(dataUrl, selectedLang, {
             logger: (m) => {
               if (m.status === 'recognizing text' && typeof m.progress === 'number') {
                 const pct = Math.max(10, Math.min(99, Math.round(m.progress * 100)));
@@ -738,16 +998,10 @@
           });
 
           els.ocrProgressPct.textContent = '100%';
-          let extracted = (result && result.data && result.data.text) ? result.data.text : '';
-          extracted = extracted
-            .replace(/([\u4e00-\u9fa5])\s+([\u4e00-\u9fa5])/g, '$1$2')
-            .replace(/([\u4e00-\u9fa5])\s+([，。！？；：、“”‘’（）《》])/g, '$1$2')
-            .replace(/([，。！？；：、“”‘’（）《》])\s+([\u4e00-\u9fa5])/g, '$1$2')
-            .replace(/\n{3,}/g, '\n\n')
-            .trim();
+          const extracted = cleanExtractedOcrText(result, selectedLang);
 
           if (!extracted) {
-            showToast('未识别出清晰文字，请尝试更清晰的图片');
+            showToast('未识别出清晰文字，请重新框选文字段落');
           } else {
             const currentTrimmed = state.quote.trim();
             const isPlaceholderOrExample = !currentTrimmed || currentTrimmed === EXAMPLE_STATE.quote;
@@ -768,7 +1022,6 @@
           setTimeout(() => {
             els.ocrStatusBox.classList.add('hidden');
           }, 800);
-          els.inputOcrFile.value = '';
         }
       }
 
@@ -1035,8 +1288,91 @@
 
         els.inputOcrFile.addEventListener('change', (e) => {
           const file = e.target.files && e.target.files[0];
-          if (file) handleOcrFile(file);
+          if (file) openCropModal(file);
         });
+
+        els.ocrLangBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            ocrLang = btn.dataset.ocrLang;
+            try {
+              localStorage.setItem(OCR_LANG_KEY, ocrLang);
+            } catch (e) {}
+            updateOcrLangUI();
+          });
+        });
+
+        els.btnCropCancel.addEventListener('click', closeCropModal);
+        els.btnCropFullImage.addEventListener('click', () => runOcrOnCroppedRegion(true));
+        els.btnCropConfirm.addEventListener('click', () => runOcrOnCroppedRegion(false));
+
+        function getPointerPos(e) {
+          if (e.touches && e.touches.length > 0) {
+            return { clientX: e.touches[0].clientX, clientY: e.touches[0].clientY };
+          }
+          return { clientX: e.clientX, clientY: e.clientY };
+        }
+
+        function onCropDragStart(e) {
+          const handleEl = e.target.closest('[data-handle]');
+          if (!handleEl || els.ocrCropModal.classList.contains('hidden')) return;
+          e.preventDefault();
+          const pos = getPointerPos(e);
+          cropState.dragging = handleEl.dataset.handle;
+          cropState.startX = pos.clientX;
+          cropState.startY = pos.clientY;
+          cropState.startBox = { ...cropState.box };
+        }
+
+        function onCropDragMove(e) {
+          if (!cropState.dragging || !cropState.startBox) return;
+          e.preventDefault();
+          const rect = els.cropImageWrapper.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+
+          const pos = getPointerPos(e);
+          const dx = (pos.clientX - cropState.startX) / rect.width;
+          const dy = (pos.clientY - cropState.startY) / rect.height;
+          const b = cropState.startBox;
+          const minSize = 0.08;
+          let { x, y, w, h } = b;
+
+          if (cropState.dragging === 'move') {
+            x = Math.max(0, Math.min(1 - w, b.x + dx));
+            y = Math.max(0, Math.min(1 - h, b.y + dy));
+          } else {
+            if (cropState.dragging.includes('w')) {
+              const newX = Math.max(0, Math.min(b.x + b.w - minSize, b.x + dx));
+              w = b.w + (b.x - newX);
+              x = newX;
+            }
+            if (cropState.dragging.includes('e')) {
+              w = Math.max(minSize, Math.min(1 - b.x, b.w + dx));
+            }
+            if (cropState.dragging.includes('n')) {
+              const newY = Math.max(0, Math.min(b.y + b.h - minSize, b.y + dy));
+              h = b.h + (b.y - newY);
+              y = newY;
+            }
+            if (cropState.dragging.includes('s')) {
+              h = Math.max(minSize, Math.min(1 - b.y, b.h + dy));
+            }
+          }
+
+          cropState.box = { x, y, w, h };
+          renderCropBox();
+        }
+
+        function onCropDragEnd() {
+          cropState.dragging = null;
+          cropState.startBox = null;
+        }
+
+        els.cropBox.addEventListener('touchstart', onCropDragStart, { passive: false });
+        window.addEventListener('touchmove', onCropDragMove, { passive: false });
+        window.addEventListener('touchend', onCropDragEnd);
+        els.cropBox.addEventListener('mousedown', onCropDragStart);
+        window.addEventListener('mousemove', onCropDragMove);
+        window.addEventListener('mouseup', onCropDragEnd);
 
         els.btnForceRefresh.addEventListener('click', () => {
           showToast('正在拉取最新版本...');
