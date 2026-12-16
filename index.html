@@ -232,6 +232,9 @@
             <span id="previewSource" class="font-medium truncate max-w-[65%]"></span>
             <span id="previewAuthor" class="truncate max-w-[33%] text-right"></span>
           </div>
+
+          <!-- Optional credit line (RC-103), hidden unless enabled -->
+          <div id="previewCreditFooter" class="hidden mt-3 text-center text-[10px] tracking-wide shrink-0">Made with Reading Card · reading-card.pages.dev</div>
         </div>
       </div>
     </section>
@@ -368,6 +371,15 @@
             大
           </button>
         </div>
+      </div>
+
+      <!-- Optional credit line toggle (RC-103), off by default -->
+      <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-stone-100">
+        <label for="toggleShowCredit" class="text-xs font-medium text-stone-500">Show credit</label>
+        <span class="flex items-center gap-2">
+          <span class="text-[11px] text-stone-400">Made with Reading Card</span>
+          <input id="toggleShowCredit" type="checkbox" class="h-4 w-4 accent-stone-700" />
+        </span>
       </div>
     </section>
 
@@ -713,6 +725,7 @@
         theme: 'white',
         prevTheme: 'white',
         photoOverlay: 55,
+        showCredit: false,
         fontFamily: 'serif',
         fontSize: 'md'
       };
@@ -935,6 +948,8 @@
         previewFooter: document.getElementById('previewFooter'),
         previewSource: document.getElementById('previewSource'),
         previewAuthor: document.getElementById('previewAuthor'),
+        previewCreditFooter: document.getElementById('previewCreditFooter'),
+        toggleShowCredit: document.getElementById('toggleShowCredit'),
         inputQuote: document.getElementById('inputQuote'),
         inputNote: document.getElementById('inputNote'),
         inputSource: document.getElementById('inputSource'),
@@ -1229,6 +1244,7 @@
             if (!SHARE_PRESETS[migrated.preset]) {
               migrated.preset = 'classic';
             }
+            migrated.showCredit = Boolean(parsed.showCredit);
             const overlayNum = Number(migrated.photoOverlay);
             migrated.photoOverlay = Number.isFinite(overlayNum)
               ? Math.max(35, Math.min(75, Math.round(overlayNum)))
@@ -2060,6 +2076,16 @@
           els.previewFooter.classList.add('hidden');
         }
 
+        if (state.showCredit) {
+          els.previewCreditFooter.classList.remove('hidden');
+          els.previewCreditFooter.style.color = isPhotoMode ? 'rgba(255, 255, 255, 0.55)' : activeStyle.muted;
+        } else {
+          els.previewCreditFooter.classList.add('hidden');
+        }
+        if (els.toggleShowCredit) {
+          els.toggleShowCredit.checked = Boolean(state.showCredit);
+        }
+
         els.presetBtns.forEach(btn => {
           btn.classList.toggle('active', btn.dataset.preset === preset.key);
         });
@@ -2552,7 +2578,8 @@
         const contentWidth = cardWidth - padX * 2;
         const hasFooter = Boolean(sourceText || authorText);
         const footerBlockHeight = hasFooter ? 86 : 0;
-        const maxBodyHeight = cardHeight - padTop - padBottom - footerBlockHeight;
+        const creditBlockHeight = state.showCredit ? 44 : 0;
+        const maxBodyHeight = cardHeight - padTop - padBottom - footerBlockHeight - creditBlockHeight;
 
         const fontFamily = state.fontFamily === 'sans'
           ? '"Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif'
@@ -2715,7 +2742,7 @@
 
         // 底部书名与作者
         if (hasFooter) {
-          const footerY = cardHeight - padBottom - 28;
+          const footerY = cardHeight - padBottom - 28 - creditBlockHeight;
           ctx.fillStyle = themeObj.muted;
           ctx.font = '500 32px "Noto Sans SC", -apple-system, sans-serif';
           ctx.textBaseline = 'alphabetic';
@@ -2740,6 +2767,16 @@
             ctx.textAlign = 'right';
             ctx.fillText(fitSingleLine(authorText, maxAuthorW), cardWidth - padX, footerY);
           }
+          ctx.textAlign = 'left';
+        }
+
+        // Optional credit line (RC-103), centred at the very bottom
+        if (state.showCredit) {
+          ctx.fillStyle = isPhotoMode ? 'rgba(255, 255, 255, 0.55)' : themeObj.muted;
+          ctx.font = '400 24px "Noto Sans SC", -apple-system, sans-serif';
+          ctx.textBaseline = 'alphabetic';
+          ctx.textAlign = 'center';
+          ctx.fillText('Made with Reading Card · reading-card.pages.dev', cardWidth / 2, cardHeight - padBottom + 14);
           ctx.textAlign = 'left';
         }
 
@@ -2845,6 +2882,15 @@
       }
 
       function bindEvents() {
+        // Optional credit line toggle (RC-103)
+        if (els.toggleShowCredit) {
+          els.toggleShowCredit.addEventListener('change', (e) => {
+            state.showCredit = Boolean(e.target.checked);
+            saveState();
+            renderPreview();
+          });
+        }
+
         // 分享尺寸预设切换 (RC-101)
         els.presetBtns.forEach(btn => {
           btn.addEventListener('click', () => {
