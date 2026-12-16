@@ -45,3 +45,7 @@ This project consists of a single static `index.html` file at the repository roo
 - **100% Local Storage**: All saved notes (`readingNotes`), active editor drafts, recent book tags, and OCR language preferences are stored strictly in your browser's `localStorage`.
 - **No Server Uploads**: Photo OCR runs entirely on-device inside the browser via WebAssembly. Neither book photos nor reading notes are transmitted to external servers.
 - **Backups**: Because browser storage can be cleared by OS cleanup or browser resets, periodically use **Export JSON** or **Export Markdown** in the Notes Library to back up your data.
+
+## Roadmap
+
+We are continuously planning new features to improve the Reading Card experience, including share-size presets, expanded themes, and onboarding improvements. These are planned features and are not yet available in the current version. For a detailed breakdown of our upcoming phases and tasks, please see the [full roadmap](docs/ROADMAP.md).
