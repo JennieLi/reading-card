@@ -66,6 +66,53 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+    /* 卡片预览比例约束与内部安全滚动 */
+    #previewStage {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+    }
+    #previewCard {
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      max-height: 76vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    #previewCard[data-preset="classic"] {
+      aspect-ratio: 4 / 5;
+      max-width: 100%;
+      max-height: 74vh;
+    }
+    #previewCard[data-preset="xhs"] {
+      aspect-ratio: 3 / 4;
+      max-width: 100%;
+      max-height: 76vh;
+    }
+    #previewCard[data-preset="square"] {
+      aspect-ratio: 1 / 1;
+      max-width: 100%;
+      max-height: 72vh;
+    }
+    #previewCard[data-preset="story"] {
+      aspect-ratio: 9 / 16;
+      width: auto;
+      height: min(74vh, 640px);
+      max-width: 100%;
+    }
+    @media (max-width: 420px) {
+      #previewCard[data-preset="story"] {
+        height: min(70vh, 560px);
+      }
+    }
+    #previewScrollBody {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center">
@@ -103,29 +150,29 @@
   <main id="editorMainView" class="w-full max-w-xl px-4 space-y-4">
 
     <!-- 实时卡片预览区 -->
-    <section aria-label="卡片实时预览" class="w-full">
-      <div id="previewCard" class="relative w-full rounded-2xl p-6 sm:p-9 shadow-sm border border-stone-200/80 transition-colors duration-200 bg-white text-[#1C1917] overflow-hidden">
+    <section aria-label="卡片实时预览" id="previewStage" class="w-full">
+      <div id="previewCard" data-preset="classic" class="relative w-full rounded-2xl p-6 sm:p-8 shadow-sm border border-stone-200/80 transition-all duration-200 bg-white text-[#1C1917] overflow-hidden">
         <!-- 浅木色/胡桃木色内嵌细边框 -->
         <div id="previewInnerFrame" class="hidden pointer-events-none absolute inset-3 rounded-xl border border-stone-300/60"></div>
         <!-- 预览区角标提示 -->
-        <span class="pointer-events-none absolute top-4 right-5 text-[11px] tracking-wider opacity-35 select-none">实时预览</span>
+        <span id="previewRatioBadge" class="pointer-events-none absolute top-3.5 right-4 text-[10px] tracking-wider opacity-35 select-none">Classic · 4:5</span>
 
-        <div class="relative z-10 flex flex-col justify-between min-h-[200px]">
-          <div>
+        <div class="relative z-10 flex flex-col justify-between h-full min-h-0">
+          <div id="previewScrollBody" class="no-scrollbar pr-0.5 flex flex-col justify-center">
             <!-- 装饰性大引号 -->
-            <div id="previewQuoteMark" class="font-serif text-5xl leading-none select-none opacity-25 mb-2">“</div>
+            <div id="previewQuoteMark" class="font-serif text-4xl sm:text-5xl leading-none select-none opacity-25 mb-1.5 shrink-0">“</div>
 
             <!-- 原文摘录正文（支持直接在卡片上点击输入或与下方输入框同步） -->
-            <div id="previewQuote" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="卡片效果实时预览（点此或下方输入摘录）" class="font-card-serif text-[17px] leading-[1.85] tracking-[0.02em] whitespace-pre-wrap break-words focus:outline-none min-h-[3em]"></div>
-          </div>
+            <div id="previewQuote" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="卡片效果实时预览（点此或下方输入摘录）" class="font-card-serif text-[17px] leading-[1.85] tracking-[0.02em] whitespace-pre-wrap break-words focus:outline-none min-h-[2.5em]"></div>
 
-          <!-- 个人批注区（留空自动隐藏） -->
-          <div id="previewNoteBlock" class="hidden mt-5 pt-4 border-t border-stone-200/80">
-            <div id="previewNote" class="text-[13px] leading-[1.7] opacity-80 whitespace-pre-wrap break-words"></div>
+            <!-- 个人批注区（留空自动隐藏） -->
+            <div id="previewNoteBlock" class="hidden mt-4 pt-3.5 border-t border-stone-200/80 shrink-0">
+              <div id="previewNote" class="text-[13px] leading-[1.7] opacity-80 whitespace-pre-wrap break-words"></div>
+            </div>
           </div>
 
           <!-- 书名与作者落款 -->
-          <div id="previewFooter" class="hidden mt-6 pt-2 flex items-center justify-between text-xs opacity-70">
+          <div id="previewFooter" class="hidden mt-4 pt-2 flex items-center justify-between text-xs opacity-70 shrink-0">
             <span id="previewSource" class="font-medium truncate max-w-[65%]"></span>
             <span id="previewAuthor" class="truncate max-w-[33%] text-right"></span>
           </div>
@@ -135,8 +182,27 @@
 
     <!-- 样式控制面板 -->
     <section class="bg-white rounded-2xl border border-stone-200/90 p-4 shadow-2xs space-y-3.5">
-      <!-- 配色主题 -->
+      <!-- 分享尺寸预设 (RC-101) -->
       <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-medium text-stone-500">卡片尺寸</span>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-preset="classic" class="pill-btn preset-btn active px-2.5 py-1 text-xs rounded-md border border-stone-200 text-stone-600 transition">
+            Classic
+          </button>
+          <button type="button" data-preset="xhs" class="pill-btn preset-btn px-2.5 py-1 text-xs rounded-md border border-stone-200 text-stone-600 transition">
+            小红书 3:4
+          </button>
+          <button type="button" data-preset="square" class="pill-btn preset-btn px-2.5 py-1 text-xs rounded-md border border-stone-200 text-stone-600 transition">
+            Square 1:1
+          </button>
+          <button type="button" data-preset="story" class="pill-btn preset-btn px-2.5 py-1 text-xs rounded-md border border-stone-200 text-stone-600 transition">
+            Story 9:16
+          </button>
+        </div>
+      </div>
+
+      <!-- 配色主题 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-stone-100">
         <span class="text-xs font-medium text-stone-500">卡片色系</span>
         <div class="flex items-center gap-2">
           <button type="button" data-theme="white" class="theme-btn active flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs text-stone-700 transition">
@@ -509,6 +575,7 @@
       const NOTES_STORAGE_KEY = 'readingNotes';
 
       const DEFAULT_STATE = {
+        preset: 'classic',
         theme: 'white',
         font: 'serif',
         size: 'md',
@@ -516,6 +583,49 @@
         note: '',
         source: '',
         author: ''
+      };
+
+      const SHARE_PRESETS = {
+        classic: {
+          key: 'classic',
+          label: 'Classic · 4:5',
+          width: 1280,
+          height: 1600,
+          padX: 124,
+          padTop: 140,
+          padBottom: 124,
+          frameInset: 44
+        },
+        xhs: {
+          key: 'xhs',
+          label: '小红书 · 3:4',
+          width: 1200,
+          height: 1600,
+          padX: 116,
+          padTop: 144,
+          padBottom: 124,
+          frameInset: 42
+        },
+        square: {
+          key: 'square',
+          label: 'Square · 1:1',
+          width: 1600,
+          height: 1600,
+          padX: 148,
+          padTop: 148,
+          padBottom: 136,
+          frameInset: 48
+        },
+        story: {
+          key: 'story',
+          label: 'Story · 9:16',
+          width: 1080,
+          height: 1920,
+          padX: 108,
+          padTop: 210,
+          padBottom: 190,
+          frameInset: 40
+        }
       };
 
       const EXAMPLE_STATE = {
@@ -557,25 +667,31 @@
 
       const SIZE_CONFIG = {
         sm: {
-          previewQuoteClass: 'text-[15px] leading-[1.8]',
-          canvasQuoteSize: 42,
-          canvasLineHeight: 74,
-          canvasNoteSize: 32,
-          canvasNoteLineHeight: 54
+          previewQuoteSize: 15,
+          previewLineHeight: 1.8,
+          previewNoteSize: 12.5,
+          canvasQuoteSize: 44,
+          canvasLineHeight: 78,
+          canvasNoteSize: 33,
+          canvasNoteLineHeight: 56
         },
         md: {
-          previewQuoteClass: 'text-[17px] leading-[1.85]',
-          canvasQuoteSize: 48,
-          canvasLineHeight: 84,
-          canvasNoteSize: 36,
-          canvasNoteLineHeight: 60
+          previewQuoteSize: 17,
+          previewLineHeight: 1.85,
+          previewNoteSize: 13.5,
+          canvasQuoteSize: 52,
+          canvasLineHeight: 92,
+          canvasNoteSize: 38,
+          canvasNoteLineHeight: 64
         },
         lg: {
-          previewQuoteClass: 'text-[19px] leading-[1.9]',
-          canvasQuoteSize: 54,
-          canvasLineHeight: 94,
-          canvasNoteSize: 40,
-          canvasNoteLineHeight: 66
+          previewQuoteSize: 19,
+          previewLineHeight: 1.9,
+          previewNoteSize: 14.5,
+          canvasQuoteSize: 60,
+          canvasLineHeight: 106,
+          canvasNoteSize: 42,
+          canvasNoteLineHeight: 70
         }
       };
 
@@ -609,6 +725,8 @@
         btnSaveToLibrary: document.getElementById('btnSaveToLibrary'),
         previewCard: document.getElementById('previewCard'),
         previewInnerFrame: document.getElementById('previewInnerFrame'),
+        previewRatioBadge: document.getElementById('previewRatioBadge'),
+        previewScrollBody: document.getElementById('previewScrollBody'),
         previewQuoteMark: document.getElementById('previewQuoteMark'),
         previewQuote: document.getElementById('previewQuote'),
         previewNoteBlock: document.getElementById('previewNoteBlock'),
@@ -650,6 +768,7 @@
         btnCropFullImage: document.getElementById('btnCropFullImage'),
         btnCropConfirm: document.getElementById('btnCropConfirm'),
         ocrLangBtns: document.querySelectorAll('.ocr-lang-btn'),
+        presetBtns: document.querySelectorAll('.preset-btn'),
         themeBtns: document.querySelectorAll('.theme-btn'),
         fontBtns: document.querySelectorAll('.font-btn'),
         sizeBtns: document.querySelectorAll('.size-btn'),
@@ -875,6 +994,9 @@
           if (raw) {
             const parsed = JSON.parse(raw);
             state = { ...DEFAULT_STATE, ...parsed };
+            if (!SHARE_PRESETS[state.preset]) {
+              state.preset = 'classic';
+            }
           }
         } catch (e) {
           console.warn('读取本地草稿失败:', e);
@@ -1480,8 +1602,14 @@
       }
 
       function renderPreview() {
+        const preset = SHARE_PRESETS[state.preset] || SHARE_PRESETS.classic;
         const theme = THEMES[state.theme] || THEMES.white;
         const sizeCfg = SIZE_CONFIG[state.size] || SIZE_CONFIG.md;
+
+        els.previewCard.dataset.preset = preset.key;
+        if (els.previewRatioBadge) {
+          els.previewRatioBadge.textContent = preset.label;
+        }
 
         els.previewCard.style.backgroundColor = theme.bg;
         els.previewCard.style.color = theme.text;
@@ -1494,8 +1622,20 @@
           els.previewInnerFrame.classList.add('hidden');
         }
 
+        // 根据文本长度与当前预设比例自适应微调预览字号，防止长文溢出卡片边界
+        const quoteLen = (state.quote || '').length;
+        const noteLen = (state.note || '').trim().length;
+        const combinedLen = quoteLen + noteLen * 0.85;
+        const densityThreshold = preset.key === 'story' ? 230 : (preset.key === 'square' ? 140 : 175);
+        let previewScale = 1;
+        if (combinedLen > densityThreshold) {
+          previewScale = Math.max(0.72, 1 - (combinedLen - densityThreshold) / 700);
+        }
+
         const fontClass = state.font === 'sans' ? 'font-card-sans' : 'font-card-serif';
-        els.previewQuote.className = `${fontClass} ${sizeCfg.previewQuoteClass} tracking-[0.02em] whitespace-pre-wrap break-words focus:outline-none min-h-[3em]`;
+        els.previewQuote.className = `${fontClass} tracking-[0.02em] whitespace-pre-wrap break-words focus:outline-none min-h-[2.5em]`;
+        els.previewQuote.style.fontSize = `${(sizeCfg.previewQuoteSize * previewScale).toFixed(2)}px`;
+        els.previewQuote.style.lineHeight = String(Math.max(1.55, sizeCfg.previewLineHeight - (1 - previewScale) * 0.45));
 
         if (document.activeElement !== els.previewQuote) {
           els.previewQuote.textContent = state.quote;
@@ -1506,6 +1646,7 @@
           els.previewNoteBlock.classList.remove('hidden');
           els.previewNoteBlock.style.borderColor = theme.divider;
           els.previewNote.style.color = theme.secondary;
+          els.previewNote.style.fontSize = `${(sizeCfg.previewNoteSize * previewScale).toFixed(2)}px`;
           els.previewNote.textContent = trimmedNote;
         } else {
           els.previewNoteBlock.classList.add('hidden');
@@ -1522,6 +1663,9 @@
           els.previewFooter.classList.add('hidden');
         }
 
+        els.presetBtns.forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.preset === preset.key);
+        });
         els.themeBtns.forEach(btn => {
           btn.classList.toggle('active', btn.dataset.theme === state.theme);
         });
@@ -1970,6 +2114,7 @@
           return;
         }
 
+        const preset = SHARE_PRESETS[state.preset] || SHARE_PRESETS.classic;
         const theme = THEMES[state.theme] || THEMES.white;
         const sizeCfg = SIZE_CONFIG[state.size] || SIZE_CONFIG.md;
         const noteText = (state.note || '').trim();
@@ -1978,11 +2123,16 @@
 
         recordRecentBook(state.source, state.author);
 
-        const cardWidth = 1080;
-        const padX = 112;
-        const padTop = 128;
-        const padBottom = 116;
+        // 严格遵循所选预设的固定高分辨率画布宽高比（长边均 >= 1600px）
+        const cardWidth = preset.width;
+        const cardHeight = preset.height;
+        const padX = preset.padX;
+        const padTop = preset.padTop;
+        const padBottom = preset.padBottom;
         const contentWidth = cardWidth - padX * 2;
+        const hasFooter = Boolean(sourceText || authorText);
+        const footerBlockHeight = hasFooter ? 86 : 0;
+        const maxBodyHeight = cardHeight - padTop - padBottom - footerBlockHeight;
 
         const fontFamily = state.font === 'sans'
           ? '"Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif'
@@ -1991,23 +2141,55 @@
         const measureCanvas = document.createElement('canvas');
         const mCtx = measureCanvas.getContext('2d');
 
-        mCtx.font = `400 ${sizeCfg.canvasQuoteSize}px ${fontFamily}`;
-        const quoteLines = wrapMixedText(mCtx, quoteText, contentWidth);
+        // 迭代自适应缩放：确保长摘录与长批注在任何宽高比预设下均完整容纳于卡片内，绝不溢出裁切
+        let scale = 1.0;
+        const minScale = 0.42;
+        let layout = null;
 
-        let noteLines = [];
-        if (noteText) {
-          mCtx.font = `400 ${sizeCfg.canvasNoteSize}px "Noto Sans SC", -apple-system, sans-serif`;
-          noteLines = wrapMixedText(mCtx, noteText, contentWidth);
+        while (scale >= minScale) {
+          const quoteFontSize = Math.max(22, Math.round(sizeCfg.canvasQuoteSize * scale));
+          const quoteLineHeight = Math.max(36, Math.round(sizeCfg.canvasLineHeight * scale));
+          const noteFontSize = Math.max(18, Math.round(sizeCfg.canvasNoteSize * scale));
+          const noteLineHeight = Math.max(30, Math.round(sizeCfg.canvasNoteLineHeight * scale));
+          const quoteMarkSize = Math.max(68, Math.round(132 * scale));
+          const quoteMarkSpace = Math.max(46, Math.round(88 * scale));
+          const noteGapTop = Math.max(24, Math.round(48 * scale));
+          const noteGapInner = Math.max(22, Math.round(44 * scale));
+
+          mCtx.font = `400 ${quoteFontSize}px ${fontFamily}`;
+          const quoteLines = wrapMixedText(mCtx, quoteText, contentWidth);
+
+          let noteLines = [];
+          if (noteText) {
+            mCtx.font = `400 ${noteFontSize}px "Noto Sans SC", -apple-system, sans-serif`;
+            noteLines = wrapMixedText(mCtx, noteText, contentWidth);
+          }
+
+          const quoteHeight = Math.max(1, quoteLines.length) * quoteLineHeight;
+          const noteBlockHeight = noteLines.length > 0
+            ? (noteGapTop + noteGapInner + noteLines.length * noteLineHeight)
+            : 0;
+          const totalBodyHeight = quoteMarkSpace + quoteHeight + noteBlockHeight;
+
+          layout = {
+            quoteFontSize,
+            quoteLineHeight,
+            noteFontSize,
+            noteLineHeight,
+            quoteMarkSize,
+            quoteMarkSpace,
+            noteGapTop,
+            noteGapInner,
+            quoteLines,
+            noteLines,
+            totalBodyHeight
+          };
+
+          if (totalBodyHeight <= maxBodyHeight || scale <= minScale) {
+            break;
+          }
+          scale = Math.max(minScale, Number((scale - 0.04).toFixed(2)));
         }
-
-        const quoteMarkSpace = 86;
-        const quoteHeight = Math.max(1, quoteLines.length) * sizeCfg.canvasLineHeight;
-        const noteBlockHeight = noteLines.length > 0
-          ? (48 + 44 + noteLines.length * sizeCfg.canvasNoteLineHeight)
-          : 0;
-        const footerHeight = (sourceText || authorText) ? 92 : 0;
-
-        const cardHeight = Math.max(760, padTop + quoteMarkSpace + quoteHeight + noteBlockHeight + footerHeight + padBottom);
 
         const canvas = document.createElement('canvas');
         canvas.width = cardWidth;
@@ -2020,37 +2202,40 @@
 
         // 浅木色 / 胡桃木色内嵌细框
         if (theme.innerFrame) {
+          const inset = preset.frameInset;
           ctx.strokeStyle = theme.innerFrame;
           ctx.lineWidth = 3;
-          drawRoundedRectPath(ctx, 42, 42, cardWidth - 84, cardHeight - 84, 28);
+          drawRoundedRectPath(ctx, inset, inset, cardWidth - inset * 2, cardHeight - inset * 2, 28);
           ctx.stroke();
         }
 
-        let cursorY = padTop;
+        // 垂直居中排版正文区，内容较多时自动向顶部对齐以充分利用安全高度
+        const remainingSpace = Math.max(0, maxBodyHeight - layout.totalBodyHeight);
+        let cursorY = padTop + Math.round(remainingSpace * 0.42);
 
         // 装饰引号
         ctx.save();
         ctx.fillStyle = theme.quoteMark;
         ctx.globalAlpha = 0.26;
-        ctx.font = 'bold 132px Georgia, serif';
+        ctx.font = `bold ${layout.quoteMarkSize}px Georgia, serif`;
         ctx.textBaseline = 'top';
-        ctx.fillText('“', padX - 8, cursorY - 22);
+        ctx.fillText('“', padX - 8, cursorY - Math.round(layout.quoteMarkSize * 0.16));
         ctx.restore();
 
-        cursorY += quoteMarkSpace;
+        cursorY += layout.quoteMarkSpace;
 
         // 摘录正文
         ctx.fillStyle = theme.text;
-        ctx.font = `400 ${sizeCfg.canvasQuoteSize}px ${fontFamily}`;
+        ctx.font = `400 ${layout.quoteFontSize}px ${fontFamily}`;
         ctx.textBaseline = 'top';
-        quoteLines.forEach((line, idx) => {
-          ctx.fillText(line, padX, cursorY + idx * sizeCfg.canvasLineHeight);
+        layout.quoteLines.forEach((line, idx) => {
+          ctx.fillText(line, padX, cursorY + idx * layout.quoteLineHeight);
         });
-        cursorY += quoteHeight;
+        cursorY += Math.max(1, layout.quoteLines.length) * layout.quoteLineHeight;
 
         // 个人批注
-        if (noteLines.length > 0) {
-          cursorY += 48;
+        if (layout.noteLines.length > 0) {
+          cursorY += layout.noteGapTop;
           ctx.strokeStyle = theme.divider;
           ctx.lineWidth = 2;
           ctx.beginPath();
@@ -2058,29 +2243,40 @@
           ctx.lineTo(cardWidth - padX, cursorY);
           ctx.stroke();
 
-          cursorY += 44;
+          cursorY += layout.noteGapInner;
           ctx.fillStyle = theme.secondary;
-          ctx.font = `400 ${sizeCfg.canvasNoteSize}px "Noto Sans SC", -apple-system, sans-serif`;
-          noteLines.forEach((line, idx) => {
-            ctx.fillText(line, padX, cursorY + idx * sizeCfg.canvasNoteLineHeight);
+          ctx.font = `400 ${layout.noteFontSize}px "Noto Sans SC", -apple-system, sans-serif`;
+          layout.noteLines.forEach((line, idx) => {
+            ctx.fillText(line, padX, cursorY + idx * layout.noteLineHeight);
           });
-          cursorY += noteLines.length * sizeCfg.canvasNoteLineHeight;
         }
 
-        // 底部书名与作者
-        if (sourceText || authorText) {
-          const footerY = cardHeight - padBottom - 36;
+        // 底部书名与作者（带超长省略保护，避免左右文字重叠）
+        if (hasFooter) {
+          const footerY = cardHeight - padBottom - 28;
           ctx.fillStyle = theme.muted;
           ctx.font = '500 32px "Noto Sans SC", -apple-system, sans-serif';
           ctx.textBaseline = 'alphabetic';
 
+          const fitSingleLine = (str, maxW) => {
+            if (!str || ctx.measureText(str).width <= maxW) return str;
+            let trimmed = str;
+            while (trimmed.length > 1 && ctx.measureText(`${trimmed}…`).width > maxW) {
+              trimmed = trimmed.slice(0, -1);
+            }
+            return `${trimmed}…`;
+          };
+
+          const maxSourceW = authorText ? Math.round(contentWidth * 0.62) : contentWidth;
+          const maxAuthorW = sourceText ? Math.round(contentWidth * 0.34) : contentWidth;
+
           if (sourceText) {
             ctx.textAlign = 'left';
-            ctx.fillText(sourceText, padX, footerY);
+            ctx.fillText(fitSingleLine(sourceText, maxSourceW), padX, footerY);
           }
           if (authorText) {
             ctx.textAlign = 'right';
-            ctx.fillText(authorText, cardWidth - padX, footerY);
+            ctx.fillText(fitSingleLine(authorText, maxAuthorW), cardWidth - padX, footerY);
           }
           ctx.textAlign = 'left';
         }
@@ -2096,13 +2292,13 @@
           try {
             const link = document.createElement('a');
             const safeTitle = (state.source || '阅读摘录').replace(/[\\/:*?"<>|]/g, '_');
-            link.download = `${safeTitle}_${Date.now()}.png`;
+            link.download = `${safeTitle}_${preset.key}_${Date.now()}.png`;
             link.href = dataUrl;
             link.click();
           } catch (e) {}
         }
 
-        showToast('高清卡片已生成，长按图片即可保存');
+        showToast(`已生成 ${preset.width}×${preset.height} 高清卡片`);
       }
 
       function bindCropDragEvents() {
@@ -2181,6 +2377,18 @@
       }
 
       function bindEvents() {
+        // 分享尺寸预设切换 (RC-101)
+        els.presetBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            const nextPreset = btn.dataset.preset;
+            if (SHARE_PRESETS[nextPreset]) {
+              state.preset = nextPreset;
+              saveState();
+              renderPreview();
+            }
+          });
+        });
+
         // 主题切换
         els.themeBtns.forEach(btn => {
           btn.addEventListener('click', () => {
