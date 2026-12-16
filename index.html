@@ -36,12 +36,23 @@
     .font-card-sans {
       font-family: "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
     }
-    textarea, input {
+    textarea, input[type="text"] {
       font-size: 16px !important; /* 防止 iOS Safari 聚焦时自动放大页面 */
+    }
+    .theme-btn {
+      position: relative;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, outline-color 0.15s ease;
     }
     .theme-btn.active {
       outline: 2px solid #2A201A;
       outline-offset: 2px;
+      box-shadow: 0 2px 6px rgba(42, 32, 26, 0.14);
+    }
+    .theme-btn .theme-check {
+      display: none;
+    }
+    .theme-btn.active .theme-check {
+      display: inline-flex;
     }
     .pill-btn.active {
       background-color: #2A201A;
@@ -66,7 +77,7 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
-    /* 卡片预览比例约束与内部安全滚动 */
+    /* 卡片预览比例约束与内部安全滚动 (RC-101) */
     #previewStage {
       display: flex;
       justify-content: center;
@@ -80,6 +91,9 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
     }
     #previewCard[data-preset="classic"] {
       aspect-ratio: 4 / 5;
@@ -113,6 +127,41 @@
       overflow-y: auto;
       overscroll-behavior: contain;
     }
+    /* 照片背景模式下的文字微阴影增强可读性 */
+    #previewCard.photo-mode #previewQuote,
+    #previewCard.photo-mode #previewNote,
+    #previewCard.photo-mode #previewFooter {
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+    /* 遮罩滑杆定制 */
+    input[type="range"].overlay-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: #E7E5E4;
+      outline: none;
+    }
+    input[type="range"].overlay-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #2A201A;
+      cursor: pointer;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+    input[type="range"].overlay-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #2A201A;
+      cursor: pointer;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center">
@@ -120,27 +169,30 @@
   <!-- 顶部极简导航栏 -->
   <header class="w-full max-w-xl px-4 pt-5 pb-3 flex flex-wrap items-center justify-between gap-2">
     <div class="min-w-0">
-      <h1 class="text-base font-semibold tracking-tight text-stone-900 truncate">阅读摘录卡片</h1>
+      <h1 class="text-base font-semibold tracking-tight text-stone-900 truncate">阅读摘录与简约卡片生成器</h1>
       <p class="text-xs text-stone-500 mt-0.5 truncate">纯本地离线排版 · 高清导出</p>
     </div>
     <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btnNavEditor" type="button" class="px-2.5 py-1.5 text-xs font-medium text-white bg-[#2A201A] rounded-lg shadow-2xs active:scale-95 transition">
+        制卡编辑
+      </button>
       <button id="btnOpenLibrary" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-amber-950 bg-amber-50 border border-amber-200/90 rounded-lg shadow-2xs active:scale-95 transition">
         <svg class="w-3.5 h-3.5 text-amber-800" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
         </svg>
         <span>笔记库</span>
-        <span id="libraryCountBadge" class="hidden px-1.5 py-0.2 text-[10px] rounded-full bg-amber-200/80 text-amber-950 font-semibold">0</span>
+        <span id="libraryCountBadge" class="px-1.5 py-0.2 text-[10px] rounded-full bg-amber-200/80 text-amber-950 font-semibold">0</span>
       </button>
-      <button id="btnForceRefresh" type="button" title="拉取最新更新版本" class="px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg shadow-2xs active:scale-95 transition">
+      <button id="btnForceRefresh" type="button" title="拉取最新更新版本" class="px-2 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg shadow-2xs active:scale-95 transition">
         刷新
       </button>
-      <button id="btnRestoreExample" type="button" class="px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg shadow-2xs active:scale-95 transition">
+      <button id="btnRestoreExample" type="button" class="px-2 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg shadow-2xs active:scale-95 transition">
         示例
       </button>
-      <button id="btnClearQuoteOnly" type="button" title="保留书名和作者，仅清空摘录与批注" class="px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg shadow-2xs active:scale-95 transition">
+      <button id="btnClearQuoteOnly" type="button" title="保留书名和作者，仅清空摘录与批注" class="px-2 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg shadow-2xs active:scale-95 transition">
         清正文
       </button>
-      <button id="btnClearAll" type="button" class="px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg shadow-2xs active:scale-95 transition">
+      <button id="btnClearAll" type="button" class="px-2 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg shadow-2xs active:scale-95 transition">
         全清
       </button>
     </div>
@@ -151,28 +203,32 @@
 
     <!-- 实时卡片预览区 -->
     <section aria-label="卡片实时预览" id="previewStage" class="w-full">
-      <div id="previewCard" data-preset="classic" class="relative w-full rounded-2xl p-6 sm:p-8 shadow-sm border border-stone-200/80 transition-all duration-200 bg-white text-[#1C1917] overflow-hidden">
-        <!-- 浅木色/胡桃木色内嵌细边框 -->
+      <div id="previewCard" data-preset="classic" class="relative w-full rounded-2xl p-6 sm:p-8 shadow-sm border border-stone-200/80 transition-all duration-200 bg-white text-[#1F1D1A] overflow-hidden">
+        <!-- 用户照片背景层与深色遮罩层 (RC-102) -->
+        <div id="previewPhotoLayer" class="hidden pointer-events-none absolute inset-0 bg-cover bg-center"></div>
+        <div id="previewPhotoOverlay" class="hidden pointer-events-none absolute inset-0" style="background-color: rgba(15, 15, 18, 0.55);"></div>
+
+        <!-- 浅木色/胡桃木色/主题内嵌细边框 -->
         <div id="previewInnerFrame" class="hidden pointer-events-none absolute inset-3 rounded-xl border border-stone-300/60"></div>
         <!-- 预览区角标提示 -->
-        <span id="previewRatioBadge" class="pointer-events-none absolute top-3.5 right-4 text-[10px] tracking-wider opacity-35 select-none">Classic · 4:5</span>
+        <span id="previewRatioBadge" class="pointer-events-none absolute top-3.5 right-4 z-10 text-[10px] tracking-wider opacity-40 select-none">Classic · 4:5</span>
 
         <div class="relative z-10 flex flex-col justify-between h-full min-h-0">
           <div id="previewScrollBody" class="no-scrollbar pr-0.5 flex flex-col justify-center">
             <!-- 装饰性大引号 -->
-            <div id="previewQuoteMark" class="font-serif text-4xl sm:text-5xl leading-none select-none opacity-25 mb-1.5 shrink-0">“</div>
+            <div id="previewQuoteMark" class="font-serif text-4xl sm:text-5xl leading-none select-none mb-1.5 shrink-0">“</div>
 
             <!-- 原文摘录正文（支持直接在卡片上点击输入或与下方输入框同步） -->
             <div id="previewQuote" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="卡片效果实时预览（点此或下方输入摘录）" class="font-card-serif text-[17px] leading-[1.85] tracking-[0.02em] whitespace-pre-wrap break-words focus:outline-none min-h-[2.5em]"></div>
 
             <!-- 个人批注区（留空自动隐藏） -->
             <div id="previewNoteBlock" class="hidden mt-4 pt-3.5 border-t border-stone-200/80 shrink-0">
-              <div id="previewNote" class="text-[13px] leading-[1.7] opacity-80 whitespace-pre-wrap break-words"></div>
+              <div id="previewNote" class="text-[13px] leading-[1.7] whitespace-pre-wrap break-words"></div>
             </div>
           </div>
 
           <!-- 书名与作者落款 -->
-          <div id="previewFooter" class="hidden mt-4 pt-2 flex items-center justify-between text-xs opacity-70 shrink-0">
+          <div id="previewFooter" class="hidden mt-4 pt-2 flex items-center justify-between text-xs shrink-0">
             <span id="previewSource" class="font-medium truncate max-w-[65%]"></span>
             <span id="previewAuthor" class="truncate max-w-[33%] text-right"></span>
           </div>
@@ -201,22 +257,90 @@
         </div>
       </div>
 
-      <!-- 配色主题 -->
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-stone-100">
-        <span class="text-xs font-medium text-stone-500">卡片色系</span>
-        <div class="flex items-center gap-2">
-          <button type="button" data-theme="white" class="theme-btn active flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs text-stone-700 transition">
-            <span class="w-3 h-3 rounded-full bg-white border border-stone-300"></span>
-            白底
+      <!-- 8 款精选主题 + 照片背景 (RC-102) -->
+      <div class="pt-2.5 border-t border-stone-100 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-stone-500">卡片色系</span>
+          <span class="text-[11px] text-stone-400">8 款主题 + 照片背景</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" data-theme="white" style="background-color: #FFFFFF; color: #1F1D1A;" class="theme-btn active inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs font-medium">
+            <span class="w-2.5 h-2.5 rounded-full border border-stone-300" style="background-color: #FFFFFF;"></span>
+            <span>白底</span>
+            <span class="theme-check text-[10px]">✓</span>
           </button>
-          <button type="button" data-theme="light-wood" class="theme-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#DFD3C3] bg-[#F5EFE6] text-xs text-[#2C221E] transition">
-            <span class="w-3 h-3 rounded-full bg-[#E8DCCB] border border-[#C8B7A2]"></span>
-            浅木色
+
+          <button type="button" data-theme="light-wood" style="background-color: #F3E9D8; color: #2C221E;" class="theme-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#D8C5A8] text-xs font-medium">
+            <span class="w-2.5 h-2.5 rounded-full border border-[#B9A282]" style="background-color: #E3D2B7;"></span>
+            <span>浅木</span>
+            <span class="theme-check text-[10px]">✓</span>
           </button>
-          <button type="button" data-theme="dark-walnut" class="theme-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#4A3B32] bg-[#261D18] text-xs text-[#F3ECE4] transition">
-            <span class="w-3 h-3 rounded-full bg-[#3D2E26] border border-[#6E584B]"></span>
-            胡桃木
+
+          <button type="button" data-theme="dark-walnut" style="background-color: #2A211B; color: #F3ECE1;" class="theme-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#4A3B31] text-xs font-medium">
+            <span class="w-2.5 h-2.5 rounded-full border border-[#7A6352]" style="background-color: #46362C;"></span>
+            <span>胡桃</span>
+            <span class="theme-check text-[10px]">✓</span>
           </button>
+
+          <button type="button" data-theme="night" style="background-color: #171A21; color: #ECE7DF;" class="theme-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#343A46] text-xs font-medium">
+            <span class="w-2.5 h-2.5 rounded-full border border-[#C9A86A]" style="background-color: #252A36;"></span>
+            <span>夜读</span>
+            <span class="theme-check text-[10px]">✓</span>
+          </button>
+
+          <button type="button" data-theme="paper" style="background-color: #F7F3EA; color: #292524;" class="theme-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E0D6C2] text-xs font-medium">
+            <span class="w-2.5 h-2.5 rounded-full border border-[#C8BA9E]" style="background-color: #EDE4D3;"></span>
+            <span>纸纹</span>
+            <span class="theme-check text-[10px]">✓</span>
+          </button>
+
+          <button type="button" data-theme="sage" style="background-color: #E8EEE6; color: #24352A;" class="theme-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#C7D2C2] text-xs font-medium">
+            <span class="w-2.5 h-2.5 rounded-full border border-[#8FA38D]" style="background-color: #CEDAC9;"></span>
+            <span>青苔</span>
+            <span class="theme-check text-[10px]">✓</span>
+          </button>
+
+          <button type="button" data-theme="blush" style="background-color: #FBEEF0; color: #3B2329;" class="theme-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#EDD3D9] text-xs font-medium">
+            <span class="w-2.5 h-2.5 rounded-full border border-[#D49AA7]" style="background-color: #F3D6DC;"></span>
+            <span>樱粉</span>
+            <span class="theme-check text-[10px]">✓</span>
+          </button>
+
+          <button type="button" data-theme="ink" style="background-color: #0F0F10; color: #F5F2EA;" class="theme-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#2E2E30] text-xs font-medium">
+            <span class="w-2.5 h-2.5 rounded-full border border-[#6E6A63]" style="background-color: #242426;"></span>
+            <span>墨黑</span>
+            <span class="theme-check text-[10px]">✓</span>
+          </button>
+
+          <!-- 可选用户照片背景入口 -->
+          <div class="relative inline-flex items-center">
+            <button type="button" id="btnThemePhoto" data-theme="photo" class="theme-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-stone-300 bg-stone-100 text-stone-800 text-xs font-medium">
+              <svg class="w-3.5 h-3.5 text-amber-800" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span>照片背景</span>
+              <span class="theme-check text-[10px]">✓</span>
+            </button>
+            <input id="inputBgPhotoFile" type="file" accept="image/*" aria-label="选择卡片背景照片" class="hidden" />
+          </div>
+        </div>
+
+        <!-- 照片背景调节条（仅在照片背景激活时显示） -->
+        <div id="photoBgControls" class="hidden rounded-xl bg-stone-50 border border-stone-200/80 p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-3">
+            <label for="inputPhotoOverlay" class="text-xs font-medium text-stone-600 shrink-0">遮罩浓度</label>
+            <input id="inputPhotoOverlay" type="range" min="35" max="75" step="1" value="55" class="overlay-slider flex-1 min-w-0" />
+            <span id="photoOverlayValueText" class="text-xs font-mono text-stone-700 w-9 text-right shrink-0">55%</span>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-0.5">
+            <button type="button" id="btnReplaceBgPhoto" class="px-2.5 py-1 text-xs font-medium text-stone-700 bg-white border border-stone-200 rounded-lg active:scale-95 transition">
+              更换照片
+            </button>
+            <button type="button" id="btnRemoveBgPhoto" class="px-2.5 py-1 text-xs font-medium text-red-600 bg-red-50 border border-red-200/80 rounded-lg active:scale-95 transition">
+              移除照片
+            </button>
+          </div>
         </div>
       </div>
 
@@ -275,11 +399,11 @@
           </div>
         </div>
 
-        <!-- 识字语言预设栏（避免中英文词库混用导致乱码） -->
+        <!-- 识字语言预设栏 -->
         <div class="flex items-center justify-between gap-2 mb-2 px-2.5 py-1.5 rounded-lg bg-stone-50 border border-stone-200/70">
           <span class="text-[11px] text-stone-500">识字语言：</span>
           <div class="inline-flex items-center gap-1">
-            <button type="button" data-ocr-lang="chi_sim+eng" data-lang-scope="form" class="ocr-lang-btn px-2 py-0.5 text-[11px] rounded-md font-medium transition bg-[#2A201A] text-white">
+            <button type="button" data-ocr-lang="chi_sim" data-lang-scope="form" class="ocr-lang-btn px-2 py-0.5 text-[11px] rounded-md font-medium transition bg-[#2A201A] text-white">
               中文
             </button>
             <button type="button" data-ocr-lang="eng" data-lang-scope="form" class="ocr-lang-btn px-2 py-0.5 text-[11px] rounded-md font-medium transition text-stone-600 hover:bg-stone-200/60">
@@ -347,7 +471,7 @@
     <section id="exportResultSection" class="hidden bg-white rounded-2xl border border-stone-200 p-4 shadow-sm space-y-3">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-sm font-semibold text-stone-800">卡片已生成（3x 高清）</h2>
+          <h2 id="exportResultTitle" class="text-sm font-semibold text-stone-800">卡片已生成（高清）</h2>
           <p class="text-xs text-amber-800 mt-0.5">请直接长按下方图片 → 选择「存储到“照片”」</p>
         </div>
         <button id="btnCloseExport" type="button" class="px-2.5 py-1 text-xs text-stone-500 bg-stone-100 rounded-lg">
@@ -407,7 +531,7 @@
       </div>
     </div>
 
-    <!-- 搜索、视图模式与按书名筛选 -->
+    <!-- 搜索、书目下拉筛选与视图模式 -->
     <div class="bg-white rounded-2xl border border-stone-200/90 p-3.5 shadow-2xs space-y-2.5">
       <div class="flex items-center gap-2">
         <div class="relative flex-1 min-w-0">
@@ -431,8 +555,13 @@
         </div>
       </div>
 
-      <!-- 书名筛选横滑标签栏 -->
-      <div id="libraryBookFilterBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5"></div>
+      <!-- 书名下拉筛选 + 快捷标签栏 -->
+      <div class="flex items-center gap-2 pt-0.5">
+        <select id="selectLibraryBookFilter" aria-label="按书名筛选" class="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs text-stone-700 focus:outline-none shrink-0 max-w-[145px]">
+          <option value="ALL">全部书目</option>
+        </select>
+        <div id="libraryBookFilterBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0"></div>
+      </div>
     </div>
 
     <!-- 笔记卡片列表容器 -->
@@ -445,7 +574,7 @@
     </div>
   </section>
 
-  <!-- Android 专属底部子菜单（点击「拍照 / 相册」后弹出两个子选项，保持主界面简洁统一） -->
+  <!-- Android 专属底部子菜单（点击「拍照 / 相册」后弹出两个子选项） -->
   <div id="androidPickerSheet" class="hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/45 backdrop-blur-[1px]" style="padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));">
     <div id="androidSheetBackdrop" class="flex-1"></div>
     <div class="w-full max-w-xl mx-auto px-3 space-y-2">
@@ -486,7 +615,7 @@
 
       <!-- 识字语言切换 -->
       <div class="inline-flex items-center p-0.5 rounded-lg bg-white/10 border border-white/10 text-xs">
-        <button type="button" data-ocr-lang="chi_sim+eng" data-lang-scope="modal" class="ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition bg-amber-100 text-stone-900">
+        <button type="button" data-ocr-lang="chi_sim" data-lang-scope="modal" class="ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition bg-amber-100 text-stone-900">
           中文
         </button>
         <button type="button" data-ocr-lang="eng" data-lang-scope="modal" class="ocr-lang-btn px-2.5 py-1 rounded-md font-medium transition text-stone-300">
@@ -570,19 +699,22 @@
   <script>
     (function () {
       const STORAGE_KEY = 'reading_card_generator_v1';
+      const BG_PHOTO_KEY = 'reading_card_bg_v1';
       const RECENT_BOOKS_KEY = 'reading_recent_books_v1';
       const OCR_LANG_KEY = 'reading_card_ocr_lang_v1';
       const NOTES_STORAGE_KEY = 'readingNotes';
 
       const DEFAULT_STATE = {
-        preset: 'classic',
-        theme: 'white',
-        font: 'serif',
-        size: 'md',
         quote: '',
         note: '',
-        source: '',
-        author: ''
+        title: '',
+        author: '',
+        preset: 'classic',
+        theme: 'white',
+        prevTheme: 'white',
+        photoOverlay: 55,
+        fontFamily: 'serif',
+        fontSize: 'md'
       };
 
       const SHARE_PRESETS = {
@@ -631,38 +763,102 @@
       const EXAMPLE_STATE = {
         quote: '我们阅读，是为了知道自己并不孤单。文字在纸页上安静地等待，直到某双眼睛与它相遇，才重新获得呼吸与温度。',
         note: '在碎片化的信息流之外，保留一段慢下来与自己对话的时间。',
-        source: '阅读与独处',
+        title: '阅读与独处',
         author: '随笔集 · P.18'
       };
 
+      // 8 款精选主题严格色值表 (RC-102)
       const THEMES = {
         white: {
           bg: '#FFFFFF',
-          text: '#1C1917',
-          quoteMark: '#1C1917',
+          text: '#1F1D1A',
+          quoteMark: '#D6D0C4',
           innerFrame: null,
-          muted: '#78716C',
-          divider: '#E7E5E4',
-          secondary: '#44403C'
+          muted: '#8C857B',
+          divider: '#EAE5DC',
+          secondary: '#57524B',
+          grain: null
         },
         'light-wood': {
-          bg: '#F5EFE6',
+          bg: '#F3E9D8',
           text: '#2C221E',
-          quoteMark: '#8C735B',
-          innerFrame: '#D6C7B2',
-          muted: '#7A6859',
-          divider: '#DFD3C3',
-          secondary: '#4E3E35'
+          quoteMark: '#C5B093',
+          innerFrame: '#D8C5A8',
+          muted: '#7D6B5D',
+          divider: '#DFD0B8',
+          secondary: '#4E3F37',
+          grain: 'light'
         },
         'dark-walnut': {
-          bg: '#261D18',
-          text: '#F3ECE4',
-          quoteMark: '#B89F8D',
-          innerFrame: '#4A3B32',
-          muted: '#A89587',
-          divider: '#3E3028',
-          secondary: '#D6C8BC'
+          bg: '#2A211B',
+          text: '#F3ECE1',
+          quoteMark: '#7A6352',
+          innerFrame: '#4A3B31',
+          muted: '#A89686',
+          divider: '#3E3128',
+          secondary: '#D6C9B8',
+          grain: 'dark'
+        },
+        night: {
+          bg: '#171A21',
+          text: '#ECE7DF',
+          quoteMark: '#C9A86A',
+          innerFrame: '#343A46',
+          muted: '#9AA3B2',
+          divider: '#2A303C',
+          secondary: '#CFC8BC',
+          grain: null
+        },
+        paper: {
+          bg: '#F7F3EA',
+          text: '#292524',
+          quoteMark: '#A16207',
+          innerFrame: '#E0D6C2',
+          muted: '#78716C',
+          divider: '#E7DFCF',
+          secondary: '#44403C',
+          grain: null
+        },
+        sage: {
+          bg: '#E8EEE6',
+          text: '#24352A',
+          quoteMark: '#5F7A63',
+          innerFrame: '#C7D2C2',
+          muted: '#66766A',
+          divider: '#D5DED1',
+          secondary: '#3D5043',
+          grain: null
+        },
+        blush: {
+          bg: '#FBEEF0',
+          text: '#3B2329',
+          quoteMark: '#C27A8A',
+          innerFrame: '#EDD3D9',
+          muted: '#8A6A71',
+          divider: '#F0DCE1',
+          secondary: '#5A3A42',
+          grain: null
+        },
+        ink: {
+          bg: '#0F0F10',
+          text: '#F5F2EA',
+          quoteMark: '#D6C7A8',
+          innerFrame: '#2E2E30',
+          muted: '#A8A29E',
+          divider: '#262628',
+          secondary: '#D6D3CD',
+          grain: null
         }
+      };
+
+      const PHOTO_THEME_STYLE = {
+        bg: '#18181B',
+        text: '#F7F4EE',
+        quoteMark: 'rgba(255, 248, 235, 0.45)',
+        innerFrame: 'rgba(255, 255, 255, 0.28)',
+        muted: 'rgba(240, 235, 226, 0.78)',
+        divider: 'rgba(255, 255, 255, 0.24)',
+        secondary: 'rgba(245, 241, 234, 0.92)'
       };
 
       const SIZE_CONFIG = {
@@ -696,6 +892,7 @@
       };
 
       let state = { ...DEFAULT_STATE };
+      let bgPhotoDataUrl = null; // 内存与 localStorage(reading_card_bg_v1) 同步的背景图
       let toastTimer = null;
       let notesLibrary = [];
       let librarySearchQuery = '';
@@ -704,6 +901,7 @@
       let pendingDeleteNoteId = null;
 
       const els = {
+        btnNavEditor: document.getElementById('btnNavEditor'),
         editorMainView: document.getElementById('editorMainView'),
         libraryMainView: document.getElementById('libraryMainView'),
         btnOpenLibrary: document.getElementById('btnOpenLibrary'),
@@ -717,6 +915,7 @@
         btnClearLibrarySearch: document.getElementById('btnClearLibrarySearch'),
         btnViewTimeline: document.getElementById('btnViewTimeline'),
         btnViewGrouped: document.getElementById('btnViewGrouped'),
+        selectLibraryBookFilter: document.getElementById('selectLibraryBookFilter'),
         libraryBookFilterBar: document.getElementById('libraryBookFilterBar'),
         libraryNotesContainer: document.getElementById('libraryNotesContainer'),
         libraryEmptyState: document.getElementById('libraryEmptyState'),
@@ -724,6 +923,8 @@
         libraryEmptyDesc: document.getElementById('libraryEmptyDesc'),
         btnSaveToLibrary: document.getElementById('btnSaveToLibrary'),
         previewCard: document.getElementById('previewCard'),
+        previewPhotoLayer: document.getElementById('previewPhotoLayer'),
+        previewPhotoOverlay: document.getElementById('previewPhotoOverlay'),
         previewInnerFrame: document.getElementById('previewInnerFrame'),
         previewRatioBadge: document.getElementById('previewRatioBadge'),
         previewScrollBody: document.getElementById('previewScrollBody'),
@@ -758,6 +959,7 @@
         btnClearAll: document.getElementById('btnClearAll'),
         btnExportPng: document.getElementById('btnExportPng'),
         exportResultSection: document.getElementById('exportResultSection'),
+        exportResultTitle: document.getElementById('exportResultTitle'),
         exportedImage: document.getElementById('exportedImage'),
         btnCloseExport: document.getElementById('btnCloseExport'),
         ocrCropModal: document.getElementById('ocrCropModal'),
@@ -770,6 +972,13 @@
         ocrLangBtns: document.querySelectorAll('.ocr-lang-btn'),
         presetBtns: document.querySelectorAll('.preset-btn'),
         themeBtns: document.querySelectorAll('.theme-btn'),
+        btnThemePhoto: document.getElementById('btnThemePhoto'),
+        inputBgPhotoFile: document.getElementById('inputBgPhotoFile'),
+        photoBgControls: document.getElementById('photoBgControls'),
+        inputPhotoOverlay: document.getElementById('inputPhotoOverlay'),
+        photoOverlayValueText: document.getElementById('photoOverlayValueText'),
+        btnReplaceBgPhoto: document.getElementById('btnReplaceBgPhoto'),
+        btnRemoveBgPhoto: document.getElementById('btnRemoveBgPhoto'),
         fontBtns: document.querySelectorAll('.font-btn'),
         sizeBtns: document.querySelectorAll('.size-btn'),
         toastBanner: document.getElementById('toastBanner'),
@@ -780,13 +989,13 @@
       const isAndroid = /Android/i.test(ua);
       const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-      let ocrLang = 'chi_sim+eng';
+      let ocrLang = 'chi_sim';
       try {
         const savedLang = localStorage.getItem(OCR_LANG_KEY);
-        if (savedLang === 'chi_sim+eng' || savedLang === 'eng' || savedLang === 'nld') {
+        if (savedLang === 'chi_sim' || savedLang === 'eng' || savedLang === 'nld') {
           ocrLang = savedLang;
-        } else if (savedLang === 'nld+eng') {
-          ocrLang = 'nld';
+        } else if (savedLang === 'chi_sim+eng') {
+          ocrLang = 'chi_sim';
         }
       } catch (e) {}
 
@@ -805,11 +1014,9 @@
         toastTimer = setTimeout(() => {
           els.toastBanner.classList.remove('opacity-100');
           els.toastBanner.classList.add('opacity-0');
-        }, 2200);
+        }, 2300);
       }
 
-      // 全平台保持统一的单个「拍照 / 相册」按钮：
-      // iOS 直接使用原生三合一选单；Android 隐藏原生直跳 input，改为弹出「拍照 / 从相册选择」底部子菜单
       function initPlatformImageButton() {
         if (isAndroid) {
           els.inputOcrUnified.classList.add('hidden');
@@ -828,24 +1035,19 @@
         els.androidPickerSheet.classList.add('hidden');
       }
 
-      // 绘制单枚几何立体引号路径（用于生成方案 A 桌面图标）
       function drawSingleQuotePath(ctx, cx, cy, scale) {
         ctx.save();
         ctx.translate(cx, cy);
         ctx.scale(scale, scale);
         ctx.beginPath();
-        // 顶部圆润引号头
         ctx.arc(0, -34, 38, Math.PI * 0.82, Math.PI * 0.05, false);
-        // 右侧外弧向下延伸至左下角尖端
         ctx.bezierCurveTo(40, 12, 24, 58, -18, 86);
         ctx.quadraticCurveTo(-30, 82, -28, 70);
-        // 内侧弧线向上回到引号头底部
         ctx.bezierCurveTo(-4, 48, 4, 24, -6, 2);
         ctx.closePath();
         ctx.restore();
       }
 
-      // 动态生成方案 A 专属桌面图标（温暖木纹 + 金色双引号 + 层叠卡片）
       function initPwaSupport() {
         try {
           const iconCanvas = document.createElement('canvas');
@@ -853,7 +1055,6 @@
           iconCanvas.height = 512;
           const ctx = iconCanvas.getContext('2d');
 
-          // 1. 温暖橡木底色渐变（全铺满 512x512，适配 iOS/Android 自动圆角裁切）
           const woodBg = ctx.createLinearGradient(0, 0, 512, 512);
           woodBg.addColorStop(0, '#C99666');
           woodBg.addColorStop(0.5, '#B58050');
@@ -861,7 +1062,6 @@
           ctx.fillStyle = woodBg;
           ctx.fillRect(0, 0, 512, 512);
 
-          // 2. 细腻纵向天然木纹肌理
           ctx.save();
           for (let i = 0; i < 68; i++) {
             const baseX = (i / 68) * 520 - 4;
@@ -882,7 +1082,6 @@
             ctx.stroke();
           }
 
-          // 四周柔和暗角与顶部微光，增强木质立体质感
           const vignette = ctx.createRadialGradient(256, 230, 110, 256, 256, 370);
           vignette.addColorStop(0, 'rgba(255, 235, 205, 0.10)');
           vignette.addColorStop(1, 'rgba(58, 30, 12, 0.28)');
@@ -890,7 +1089,6 @@
           ctx.fillRect(0, 0, 512, 512);
           ctx.restore();
 
-          // 3. 中央两枚 3D 暖金色双引号
           const quoteCenters = [194, 314];
           quoteCenters.forEach((qx) => {
             ctx.save();
@@ -908,7 +1106,6 @@
             ctx.fillStyle = goldGrad;
             ctx.fill();
 
-            // 顶部高光描边增强浮雕感
             ctx.shadowColor = 'transparent';
             ctx.lineWidth = 2.2;
             ctx.strokeStyle = 'rgba(255, 250, 235, 0.58)';
@@ -916,7 +1113,6 @@
             ctx.restore();
           });
 
-          // 4. 右下角三张微斜层叠书摘卡片
           const stackCards = [
             { x: 378, y: 446, angle: -0.24, fill: '#DFCFB6', lines: false },
             { x: 400, y: 442, angle: -0.09, fill: '#ECE0CB', lines: false },
@@ -966,7 +1162,7 @@
           if (touchIcon) touchIcon.href = iconDataUrl;
 
           const manifestObj = {
-            name: '阅读摘录卡片',
+            name: '阅读摘录与简约卡片生成器',
             short_name: '阅读卡片',
             start_url: '.',
             display: 'standalone',
@@ -988,15 +1184,69 @@
         }
       }
 
+      function loadBgPhotoFromStorage() {
+        try {
+          const savedBg = localStorage.getItem(BG_PHOTO_KEY);
+          if (savedBg && typeof savedBg === 'string' && savedBg.startsWith('data:image/')) {
+            bgPhotoDataUrl = savedBg;
+          }
+        } catch (e) {
+          console.warn('读取背景照片失败:', e);
+        }
+      }
+
+      function persistBgPhotoToStorage(dataUrl) {
+        bgPhotoDataUrl = dataUrl;
+        try {
+          localStorage.setItem(BG_PHOTO_KEY, dataUrl);
+        } catch (e) {
+          console.warn('背景照片写入 localStorage 配额不足:', e);
+          showToast('存储空间已满，背景图仅在本次会话有效');
+        }
+      }
+
+      function clearBgPhotoStorage() {
+        bgPhotoDataUrl = null;
+        try {
+          localStorage.removeItem(BG_PHOTO_KEY);
+        } catch (e) {}
+      }
+
       function loadState() {
+        loadBgPhotoFromStorage();
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (raw) {
             const parsed = JSON.parse(raw);
-            state = { ...DEFAULT_STATE, ...parsed };
-            if (!SHARE_PRESETS[state.preset]) {
-              state.preset = 'classic';
+            // 兼容旧版字段名 (source/font/size) 与规范字段名 (title/fontFamily/fontSize)
+            const migrated = {
+              ...DEFAULT_STATE,
+              ...parsed,
+              title: parsed.title !== undefined ? parsed.title : (parsed.source || ''),
+              fontFamily: parsed.fontFamily !== undefined ? parsed.fontFamily : (parsed.font || 'serif'),
+              fontSize: parsed.fontSize !== undefined ? parsed.fontSize : (parsed.size || 'md')
+            };
+            if (!SHARE_PRESETS[migrated.preset]) {
+              migrated.preset = 'classic';
             }
+            const overlayNum = Number(migrated.photoOverlay);
+            migrated.photoOverlay = Number.isFinite(overlayNum)
+              ? Math.max(35, Math.min(75, Math.round(overlayNum)))
+              : 55;
+
+            if (!THEMES[migrated.prevTheme]) {
+              migrated.prevTheme = 'white';
+            }
+
+            if (migrated.theme === 'photo') {
+              if (!bgPhotoDataUrl) {
+                migrated.theme = 'white';
+              }
+            } else if (!THEMES[migrated.theme]) {
+              migrated.theme = 'white';
+            }
+
+            state = migrated;
           }
         } catch (e) {
           console.warn('读取本地草稿失败:', e);
@@ -1005,10 +1255,100 @@
 
       function saveState() {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          const payload = {
+            quote: state.quote,
+            note: state.note,
+            title: state.title,
+            author: state.author,
+            preset: state.preset,
+            theme: state.theme,
+            prevTheme: state.prevTheme,
+            photoOverlay: state.photoOverlay,
+            fontFamily: state.fontFamily,
+            fontSize: state.fontSize
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         } catch (e) {
           console.warn('保存本地草稿失败:', e);
         }
+      }
+
+      // 将用户上传的背景照片压缩至最大边 1200px 的 JPEG (RC-102)
+      function compressUserBackgroundPhoto(file) {
+        return new Promise((resolve, reject) => {
+          if (!file) {
+            reject(new Error('未选择图片'));
+            return;
+          }
+          const objectUrl = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const natW = img.naturalWidth || img.width;
+              const natH = img.naturalHeight || img.height;
+              const maxEdge = 1200;
+              let targetW = natW;
+              let targetH = natH;
+
+              if (Math.max(natW, natH) > maxEdge) {
+                if (natW >= natH) {
+                  targetW = maxEdge;
+                  targetH = Math.max(1, Math.round((natH / natW) * maxEdge));
+                } else {
+                  targetH = maxEdge;
+                  targetW = Math.max(1, Math.round((natW / natH) * maxEdge));
+                }
+              }
+
+              const canvas = document.createElement('canvas');
+              canvas.width = targetW;
+              canvas.height = targetH;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, targetW, targetH);
+
+              const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+              URL.revokeObjectURL(objectUrl);
+              resolve(compressedDataUrl);
+            } catch (err) {
+              URL.revokeObjectURL(objectUrl);
+              reject(err);
+            }
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            reject(new Error('无法读取该照片，请重试'));
+          };
+          img.src = objectUrl;
+        });
+      }
+
+      async function handleBackgroundPhotoPicked(file) {
+        if (!file) return;
+        try {
+          const compressed = await compressUserBackgroundPhoto(file);
+          if (state.theme !== 'photo' && THEMES[state.theme]) {
+            state.prevTheme = state.theme;
+          }
+          persistBgPhotoToStorage(compressed);
+          state.theme = 'photo';
+          saveState();
+          renderPreview();
+          showToast('已应用本地照片背景');
+        } catch (err) {
+          console.error(err);
+          showToast(err.message || '照片处理失败，请重试');
+        } finally {
+          els.inputBgPhotoFile.value = '';
+        }
+      }
+
+      function removeBackgroundPhoto() {
+        clearBgPhotoStorage();
+        const fallbackTheme = THEMES[state.prevTheme] ? state.prevTheme : 'white';
+        state.theme = fallbackTheme;
+        saveState();
+        renderPreview();
+        showToast('已移除照片背景');
       }
 
       // ================= 笔记库数据读写与逻辑 =================
@@ -1023,12 +1363,13 @@
           ts = Number.isFinite(parsedDate) ? parsedDate : (Date.now() - (fallbackIdx || 0) * 1000);
         }
 
-        const cleanSource = String(raw.source || '').trim().replace(/^[《「『]+|[》」』]+$/g, '');
+        const rawTitle = raw.title !== undefined ? raw.title : raw.source;
+        const cleanTitle = String(rawTitle || '').trim().replace(/^[《「『]+|[》」』]+$/g, '');
         return {
           id: String(raw.id || `note_${ts}_${Math.random().toString(36).slice(2, 7)}`),
           quote,
           note: String(raw.note || '').trim(),
-          source: cleanSource,
+          title: cleanTitle,
           author: String(raw.author || '').trim(),
           createdAt: ts
         };
@@ -1066,12 +1407,7 @@
 
       function updateLibraryCountBadge() {
         const count = notesLibrary.length;
-        if (count > 0) {
-          els.libraryCountBadge.textContent = String(count);
-          els.libraryCountBadge.classList.remove('hidden');
-        } else {
-          els.libraryCountBadge.classList.add('hidden');
-        }
+        els.libraryCountBadge.textContent = String(count);
         if (els.libraryTotalText) {
           els.libraryTotalText.textContent = `共 ${count} 条`;
         }
@@ -1092,7 +1428,7 @@
           return;
         }
 
-        const cleanSource = (state.source || '').trim().replace(/^[《「『]+|[》」』]+$/g, '');
+        const cleanTitle = (state.title || '').trim().replace(/^[《「『]+|[》」』]+$/g, '');
         const cleanNote = (state.note || '').trim();
         const cleanAuthor = (state.author || '').trim();
 
@@ -1100,21 +1436,32 @@
           id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           quote,
           note: cleanNote,
-          source: cleanSource,
+          title: cleanTitle,
           author: cleanAuthor,
           createdAt: Date.now()
         };
 
         notesLibrary.unshift(newEntry);
         saveNotesLibrary();
-        recordRecentBook(cleanSource, cleanAuthor);
+        recordRecentBook(cleanTitle, cleanAuthor);
         showToast('已保存到笔记库');
+      }
+
+      function updateNavButtonsState(isLibraryOpen) {
+        if (isLibraryOpen) {
+          els.btnNavEditor.className = 'px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg shadow-2xs active:scale-95 transition';
+          els.btnOpenLibrary.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-[#2A201A] rounded-lg shadow-2xs active:scale-95 transition';
+        } else {
+          els.btnNavEditor.className = 'px-2.5 py-1.5 text-xs font-medium text-white bg-[#2A201A] rounded-lg shadow-2xs active:scale-95 transition';
+          els.btnOpenLibrary.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-amber-950 bg-amber-50 border border-amber-200/90 rounded-lg shadow-2xs active:scale-95 transition';
+        }
       }
 
       function openLibraryView() {
         pendingDeleteNoteId = null;
         loadNotesLibrary();
         updateLibraryCountBadge();
+        updateNavButtonsState(true);
         els.editorMainView.classList.add('hidden');
         els.libraryMainView.classList.remove('hidden');
         renderNotesLibrary();
@@ -1123,6 +1470,7 @@
 
       function closeLibraryView() {
         pendingDeleteNoteId = null;
+        updateNavButtonsState(false);
         els.libraryMainView.classList.add('hidden');
         els.editorMainView.classList.remove('hidden');
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1132,7 +1480,7 @@
         if (!item) return;
         state.quote = item.quote || '';
         state.note = item.note || '';
-        state.source = item.source || '';
+        state.title = item.title || '';
         state.author = item.author || '';
         syncFormInputs();
         saveState();
@@ -1156,14 +1504,13 @@
         let uncategorizedCount = 0;
 
         notesLibrary.forEach(item => {
-          if (item.source) {
-            bookCounts.set(item.source, (bookCounts.get(item.source) || 0) + 1);
+          if (item.title) {
+            bookCounts.set(item.title, (bookCounts.get(item.title) || 0) + 1);
           } else {
             uncategorizedCount += 1;
           }
         });
 
-        // 若当前选中的书目已不存在（例如被删光），自动重置为 ALL
         if (
           librarySelectedBook !== 'ALL' &&
           librarySelectedBook !== '__NONE__' &&
@@ -1175,8 +1522,30 @@
           librarySelectedBook = 'ALL';
         }
 
-        els.libraryBookFilterBar.innerHTML = '';
+        // 同步下拉筛选框
+        els.selectLibraryBookFilter.innerHTML = '';
+        const allOpt = document.createElement('option');
+        allOpt.value = 'ALL';
+        allOpt.textContent = `全部书目 (${notesLibrary.length})`;
+        els.selectLibraryBookFilter.appendChild(allOpt);
 
+        bookCounts.forEach((cnt, bookName) => {
+          const opt = document.createElement('option');
+          opt.value = bookName;
+          opt.textContent = `《${bookName}》 (${cnt})`;
+          els.selectLibraryBookFilter.appendChild(opt);
+        });
+
+        if (uncategorizedCount > 0) {
+          const noneOpt = document.createElement('option');
+          noneOpt.value = '__NONE__';
+          noneOpt.textContent = `未填书名 (${uncategorizedCount})`;
+          els.selectLibraryBookFilter.appendChild(noneOpt);
+        }
+        els.selectLibraryBookFilter.value = librarySelectedBook;
+
+        // 同步快捷横向标签栏
+        els.libraryBookFilterBar.innerHTML = '';
         const pills = [{ key: 'ALL', label: `全部 (${notesLibrary.length})` }];
         bookCounts.forEach((cnt, bookName) => {
           pills.push({ key: bookName, label: `《${bookName}》 ${cnt}` });
@@ -1206,7 +1575,6 @@
         const card = document.createElement('article');
         card.className = 'bg-white rounded-2xl border border-stone-200/90 p-4 shadow-2xs space-y-2.5 transition hover:border-stone-300';
 
-        // 可点击回填的主体区域
         const clickableBody = document.createElement('div');
         clickableBody.className = 'cursor-pointer space-y-2.5';
         clickableBody.title = '点击回填到卡片编辑区';
@@ -1228,7 +1596,6 @@
 
         card.appendChild(clickableBody);
 
-        // 底部元信息与操作按钮栏
         const footer = document.createElement('div');
         footer.className = 'pt-2 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500';
 
@@ -1236,7 +1603,7 @@
         metaLeft.className = 'min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5';
 
         const sourceParts = [];
-        if (item.source) sourceParts.push(`《${item.source}》`);
+        if (item.title) sourceParts.push(`《${item.title}》`);
         if (item.author) sourceParts.push(item.author);
 
         if (sourceParts.length > 0) {
@@ -1253,7 +1620,6 @@
 
         footer.appendChild(metaLeft);
 
-        // 右侧操作按钮区（回填 + 无需 window.confirm 的两步内联删除确认）
         const actionsRight = document.createElement('div');
         actionsRight.className = 'flex items-center gap-1.5 shrink-0';
 
@@ -1313,7 +1679,6 @@
         updateLibraryCountBadge();
         renderLibraryBookFilters();
 
-        // 更新视图切换按钮样式
         if (libraryGroupByBook) {
           els.btnViewGrouped.className = 'px-2.5 py-1.5 text-xs font-medium rounded-lg bg-[#2A201A] text-white transition';
           els.btnViewTimeline.className = 'px-2.5 py-1.5 text-xs font-medium rounded-lg text-stone-600 transition';
@@ -1324,15 +1689,15 @@
 
         const kw = librarySearchQuery.trim().toLowerCase();
         const filtered = notesLibrary.filter(item => {
-          if (librarySelectedBook === '__NONE__' && item.source) return false;
-          if (librarySelectedBook !== 'ALL' && librarySelectedBook !== '__NONE__' && item.source !== librarySelectedBook) {
+          if (librarySelectedBook === '__NONE__' && item.title) return false;
+          if (librarySelectedBook !== 'ALL' && librarySelectedBook !== '__NONE__' && item.title !== librarySelectedBook) {
             return false;
           }
           if (!kw) return true;
           return (
             item.quote.toLowerCase().includes(kw) ||
             item.note.toLowerCase().includes(kw) ||
-            item.source.toLowerCase().includes(kw) ||
+            item.title.toLowerCase().includes(kw) ||
             item.author.toLowerCase().includes(kw)
           );
         });
@@ -1358,10 +1723,9 @@
             els.libraryNotesContainer.appendChild(createSingleNoteCardElement(item));
           });
         } else {
-          // 按书名分组展示（每组内部保持时间倒序，分组按最新一条笔记时间排列）
           const groups = new Map();
           filtered.forEach(item => {
-            const groupKey = item.source ? `《${item.source}》` : '未分类书目';
+            const groupKey = item.title ? `《${item.title}》` : '未分类书目';
             if (!groups.has(groupKey)) groups.set(groupKey, []);
             groups.get(groupKey).push(item);
           });
@@ -1435,7 +1799,7 @@
 
         notesLibrary.forEach(item => {
           const headerParts = [];
-          if (item.source) headerParts.push(`《${item.source}》`);
+          if (item.title) headerParts.push(`《${item.title}》`);
           if (item.author) headerParts.push(item.author);
           const heading = headerParts.length > 0 ? headerParts.join(' · ') : '摘录笔记';
 
@@ -1502,14 +1866,14 @@
 
             const existingIds = new Set(notesLibrary.map(n => n.id));
             const existingSignatures = new Set(
-              notesLibrary.map(n => `${n.quote}__${n.source}__${n.createdAt}`)
+              notesLibrary.map(n => `${n.quote}__${n.title}__${n.createdAt}`)
             );
 
             let importedCount = 0;
             rawList.forEach((rawItem, idx) => {
               const normalized = normalizeNoteItem(rawItem, idx);
               if (!normalized) return;
-              const sig = `${normalized.quote}__${normalized.source}__${normalized.createdAt}`;
+              const sig = `${normalized.quote}__${normalized.title}__${normalized.createdAt}`;
               if (existingIds.has(normalized.id) || existingSignatures.has(sig)) {
                 return;
               }
@@ -1546,14 +1910,17 @@
         }
       }
 
-      function recordRecentBook(source, author) {
-        const cleanSource = (source || '').trim().replace(/^[《「『]+|[》」』]+$/g, '');
+      function recordRecentBook(title, author) {
+        const cleanTitle = (title || '').trim().replace(/^[《「『]+|[》」』]+$/g, '');
         const cleanAuthor = (author || '').trim();
-        if (!cleanSource && !cleanAuthor) return;
+        if (!cleanTitle && !cleanAuthor) return;
 
         try {
-          const list = getRecentBooks().filter(item => !(item.source === cleanSource && item.author === cleanAuthor));
-          list.unshift({ source: cleanSource, author: cleanAuthor });
+          const list = getRecentBooks().filter(item => {
+            const itemTitle = item.title !== undefined ? item.title : (item.source || '');
+            return !(itemTitle === cleanTitle && item.author === cleanAuthor);
+          });
+          list.unshift({ title: cleanTitle, author: cleanAuthor });
           localStorage.setItem(RECENT_BOOKS_KEY, JSON.stringify(list.slice(0, 6)));
           renderRecentBooks();
         } catch (e) {}
@@ -1569,15 +1936,16 @@
         els.recentBooksList.innerHTML = '';
 
         list.forEach(item => {
+          const itemTitle = item.title !== undefined ? item.title : (item.source || '');
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'px-2 py-0.5 text-[11px] rounded-md bg-stone-100 hover:bg-stone-200/80 text-stone-600 border border-stone-200/80 transition truncate max-w-[180px]';
-          const label = item.source ? `《${item.source}》` : item.author;
+          const label = itemTitle ? `《${itemTitle}》` : item.author;
           btn.textContent = label;
-          btn.title = [item.source, item.author].filter(Boolean).join(' · ');
+          btn.title = [itemTitle, item.author].filter(Boolean).join(' · ');
           btn.addEventListener('click', () => {
-            state.source = item.source;
-            state.author = item.author;
+            state.title = itemTitle;
+            state.author = item.author || '';
             syncFormInputs();
             saveState();
             renderPreview();
@@ -1597,27 +1965,56 @@
       function syncFormInputs() {
         els.inputQuote.value = state.quote;
         els.inputNote.value = state.note;
-        els.inputSource.value = state.source;
+        els.inputSource.value = state.title;
         els.inputAuthor.value = state.author;
       }
 
       function renderPreview() {
         const preset = SHARE_PRESETS[state.preset] || SHARE_PRESETS.classic;
-        const theme = THEMES[state.theme] || THEMES.white;
-        const sizeCfg = SIZE_CONFIG[state.size] || SIZE_CONFIG.md;
+        const sizeCfg = SIZE_CONFIG[state.fontSize] || SIZE_CONFIG.md;
+
+        // 若处于照片背景模式但本地无图片数据，自动回退到白底
+        if (state.theme === 'photo' && !bgPhotoDataUrl) {
+          state.theme = 'white';
+          saveState();
+        }
+
+        const isPhotoMode = state.theme === 'photo' && Boolean(bgPhotoDataUrl);
+        const activeStyle = isPhotoMode ? PHOTO_THEME_STYLE : (THEMES[state.theme] || THEMES.white);
 
         els.previewCard.dataset.preset = preset.key;
         if (els.previewRatioBadge) {
           els.previewRatioBadge.textContent = preset.label;
         }
 
-        els.previewCard.style.backgroundColor = theme.bg;
-        els.previewCard.style.color = theme.text;
-        els.previewQuoteMark.style.color = theme.quoteMark;
+        if (isPhotoMode) {
+          els.previewCard.classList.add('photo-mode');
+          els.previewCard.style.backgroundColor = activeStyle.bg;
+          els.previewPhotoLayer.style.backgroundImage = `url("${bgPhotoDataUrl}")`;
+          els.previewPhotoLayer.classList.remove('hidden');
 
-        if (theme.innerFrame) {
+          const alpha = (state.photoOverlay / 100).toFixed(2);
+          els.previewPhotoOverlay.style.backgroundColor = `rgba(15, 15, 18, ${alpha})`;
+          els.previewPhotoOverlay.classList.remove('hidden');
+
+          els.photoBgControls.classList.remove('hidden');
+          els.inputPhotoOverlay.value = String(state.photoOverlay);
+          els.photoOverlayValueText.textContent = `${state.photoOverlay}%`;
+        } else {
+          els.previewCard.classList.remove('photo-mode');
+          els.previewCard.style.backgroundColor = activeStyle.bg;
+          els.previewPhotoLayer.style.backgroundImage = '';
+          els.previewPhotoLayer.classList.add('hidden');
+          els.previewPhotoOverlay.classList.add('hidden');
+          els.photoBgControls.classList.add('hidden');
+        }
+
+        els.previewCard.style.color = activeStyle.text;
+        els.previewQuoteMark.style.color = activeStyle.quoteMark;
+
+        if (activeStyle.innerFrame) {
           els.previewInnerFrame.classList.remove('hidden');
-          els.previewInnerFrame.style.borderColor = theme.innerFrame;
+          els.previewInnerFrame.style.borderColor = activeStyle.innerFrame;
         } else {
           els.previewInnerFrame.classList.add('hidden');
         }
@@ -1632,7 +2029,7 @@
           previewScale = Math.max(0.72, 1 - (combinedLen - densityThreshold) / 700);
         }
 
-        const fontClass = state.font === 'sans' ? 'font-card-sans' : 'font-card-serif';
+        const fontClass = state.fontFamily === 'sans' ? 'font-card-sans' : 'font-card-serif';
         els.previewQuote.className = `${fontClass} tracking-[0.02em] whitespace-pre-wrap break-words focus:outline-none min-h-[2.5em]`;
         els.previewQuote.style.fontSize = `${(sizeCfg.previewQuoteSize * previewScale).toFixed(2)}px`;
         els.previewQuote.style.lineHeight = String(Math.max(1.55, sizeCfg.previewLineHeight - (1 - previewScale) * 0.45));
@@ -1644,20 +2041,20 @@
         const trimmedNote = (state.note || '').trim();
         if (trimmedNote) {
           els.previewNoteBlock.classList.remove('hidden');
-          els.previewNoteBlock.style.borderColor = theme.divider;
-          els.previewNote.style.color = theme.secondary;
+          els.previewNoteBlock.style.borderColor = activeStyle.divider;
+          els.previewNote.style.color = activeStyle.secondary;
           els.previewNote.style.fontSize = `${(sizeCfg.previewNoteSize * previewScale).toFixed(2)}px`;
           els.previewNote.textContent = trimmedNote;
         } else {
           els.previewNoteBlock.classList.add('hidden');
         }
 
-        const formattedSource = formatBookTitle(state.source);
+        const formattedTitle = formatBookTitle(state.title);
         const trimmedAuthor = (state.author || '').trim();
-        if (formattedSource || trimmedAuthor) {
+        if (formattedTitle || trimmedAuthor) {
           els.previewFooter.classList.remove('hidden');
-          els.previewFooter.style.color = theme.muted;
-          els.previewSource.textContent = formattedSource;
+          els.previewFooter.style.color = activeStyle.muted;
+          els.previewSource.textContent = formattedTitle;
           els.previewAuthor.textContent = trimmedAuthor;
         } else {
           els.previewFooter.classList.add('hidden');
@@ -1670,10 +2067,10 @@
           btn.classList.toggle('active', btn.dataset.theme === state.theme);
         });
         els.fontBtns.forEach(btn => {
-          btn.classList.toggle('active', btn.dataset.font === state.font);
+          btn.classList.toggle('active', btn.dataset.font === state.fontFamily);
         });
         els.sizeBtns.forEach(btn => {
-          btn.classList.toggle('active', btn.dataset.size === state.size);
+          btn.classList.toggle('active', btn.dataset.size === state.fontSize);
         });
       }
 
@@ -1684,20 +2081,18 @@
 
         let quote = text;
         let note = '';
-        let source = '';
+        let title = '';
         let author = '';
         let matched = false;
 
-        // 1. 匹配末尾：—— 来自《书名》作者 或 -- 来自《书名》
         const footerMatch = quote.match(/\n+\s*(?:——|--|—)\s*(?:来自|摘自)?\s*《([^》]+)》\s*([^\n]*)$/);
         if (footerMatch) {
           matched = true;
-          source = footerMatch[1].trim();
+          title = footerMatch[1].trim();
           author = (footerMatch[2] || '').trim();
           quote = quote.slice(0, footerMatch.index).trim();
         }
 
-        // 2. 匹配微信读书“写想法”或“笔记导出”格式：◆ 想法 / ◆ 原文
         const ideaBlockMatch = quote.match(/◆\s*想法[：:]\s*([\s\S]*?)\n+◆\s*原文[：:]\s*([\s\S]*)$/);
         if (ideaBlockMatch) {
           matched = true;
@@ -1711,12 +2106,11 @@
           }
         }
 
-        // 3. 去除首尾包裹的装饰引号
         if ((quote.startsWith('“') && quote.endsWith('”')) || (quote.startsWith('「') && quote.endsWith('」'))) {
           quote = quote.slice(1, -1).trim();
         }
 
-        return { quote, note, source, author, matched };
+        return { quote, note, title, author, matched };
       }
 
       function applySmartPasteText(rawText) {
@@ -1728,14 +2122,14 @@
 
         state.quote = parsed.quote;
         if (parsed.note) state.note = parsed.note;
-        if (parsed.source) state.source = parsed.source;
+        if (parsed.title) state.title = parsed.title;
         if (parsed.author) state.author = parsed.author;
 
         syncFormInputs();
         saveState();
         renderPreview();
-        if (parsed.source || parsed.author) {
-          recordRecentBook(parsed.source, parsed.author);
+        if (parsed.title || parsed.author) {
+          recordRecentBook(parsed.title, parsed.author);
         }
         showToast(parsed.matched ? '已自动拆分微信读书书名与正文' : '已粘贴摘录内容');
       }
@@ -1817,7 +2211,6 @@
         const sw = Math.max(16, Math.min(natW - sx, Math.round(box.w * natW)));
         const sh = Math.max(16, Math.min(natH - sy, Math.round(box.h * natH)));
 
-        // 小字区域适当放大到约 1500px 宽，提升斜体与衬线字母细节识别率
         let scale = 1;
         if (sw < 1500) {
           scale = Math.min(2.5, 1500 / sw);
@@ -1835,7 +2228,6 @@
         ctx.fillRect(0, 0, targetW, targetH);
         ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
 
-        // 局部自适应光照与纸张纤维纹理消除（Integral Image），把阴影与粗糙纸纹彻底漂白
         try {
           const imgData = ctx.getImageData(0, 0, targetW, targetH);
           const data = imgData.data;
@@ -1920,7 +2312,6 @@
               const lineConf = typeof line.confidence === 'number' ? line.confidence : 80;
               if (lineConf < 35) return '';
 
-              // 单词级置信度过滤：剔除行尾因纸张纹理产生的高频符号杂音（如 = : = = =、z 2 等）
               if (isLatin && Array.isArray(line.words) && line.words.length > 0) {
                 const keptWords = line.words
                   .map(w => ({
@@ -1929,9 +2320,7 @@
                   }))
                   .filter(w => {
                     if (!w.text) return false;
-                    // 纯噪点符号串（排除合法省略号与标点）
                     if (/^[=|:~<>«»\\\/_*#^]+$/.test(w.text)) return false;
-                    // 低置信度短碎片（如纸纹误判的 2、3、z、Ss、ea）
                     if (w.conf < 56 && w.text.length <= 3 && !/^(a|I|in|on|at|to|of|is|it|as|be|by|or|we|he|me|my|no|so|up|us|de|en|te|ik|je|we|ze|op|om|in|uit|van|het|een)$/i.test(w.text)) {
                       return false;
                     }
@@ -1981,7 +2370,7 @@
         const selectedLang = ocrLang;
 
         const langLabels = {
-          'chi_sim+eng': '中文',
+          chi_sim: '中文',
           eng: 'English',
           nld: 'Nederlands'
         };
@@ -2072,7 +2461,6 @@
               if (ctx.measureText(trimmedToken).width <= maxWidth) {
                 currentLine = trimmedToken;
               } else {
-                // 超长无空格单词逐字符折行
                 let chunk = '';
                 for (const ch of trimmedToken) {
                   if (ctx.measureText(chunk + ch).width <= maxWidth) {
@@ -2106,6 +2494,38 @@
         ctx.closePath();
       }
 
+      // 将背景照片按 cover 方式居中裁剪绘制到任意目标尺寸画布
+      function drawImageCover(ctx, img, destW, destH) {
+        const srcW = img.naturalWidth || img.width;
+        const srcH = img.naturalHeight || img.height;
+        if (!srcW || !srcH) return;
+
+        const srcRatio = srcW / srcH;
+        const destRatio = destW / destH;
+        let sx = 0;
+        let sy = 0;
+        let sw = srcW;
+        let sh = srcH;
+
+        if (srcRatio > destRatio) {
+          sw = srcH * destRatio;
+          sx = (srcW - sw) / 2;
+        } else {
+          sh = srcW / destRatio;
+          sy = (srcH - sh) / 2;
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, destW, destH);
+      }
+
+      function loadImageFromDataUrl(dataUrl) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error('背景图加载失败'));
+          img.src = dataUrl;
+        });
+      }
+
       async function exportCardToPng() {
         const quoteText = (state.quote || '').trim();
         if (!quoteText) {
@@ -2115,15 +2535,15 @@
         }
 
         const preset = SHARE_PRESETS[state.preset] || SHARE_PRESETS.classic;
-        const theme = THEMES[state.theme] || THEMES.white;
-        const sizeCfg = SIZE_CONFIG[state.size] || SIZE_CONFIG.md;
+        const isPhotoMode = state.theme === 'photo' && Boolean(bgPhotoDataUrl);
+        const themeObj = isPhotoMode ? PHOTO_THEME_STYLE : (THEMES[state.theme] || THEMES.white);
+        const sizeCfg = SIZE_CONFIG[state.fontSize] || SIZE_CONFIG.md;
         const noteText = (state.note || '').trim();
-        const sourceText = formatBookTitle(state.source);
+        const sourceText = formatBookTitle(state.title);
         const authorText = (state.author || '').trim();
 
-        recordRecentBook(state.source, state.author);
+        recordRecentBook(state.title, state.author);
 
-        // 严格遵循所选预设的固定高分辨率画布宽高比（长边均 >= 1600px）
         const cardWidth = preset.width;
         const cardHeight = preset.height;
         const padX = preset.padX;
@@ -2134,7 +2554,7 @@
         const footerBlockHeight = hasFooter ? 86 : 0;
         const maxBodyHeight = cardHeight - padTop - padBottom - footerBlockHeight;
 
-        const fontFamily = state.font === 'sans'
+        const fontFamily = state.fontFamily === 'sans'
           ? '"Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif'
           : '"Noto Serif SC", "Songti SC", Georgia, serif';
 
@@ -2196,27 +2616,60 @@
         canvas.height = cardHeight;
         const ctx = canvas.getContext('2d');
 
-        // 背景色
-        ctx.fillStyle = theme.bg;
+        // 1. 绘制背景：照片背景模式（cover 裁剪 + 遮罩）或纯色/木纹主题
+        ctx.fillStyle = themeObj.bg;
         ctx.fillRect(0, 0, cardWidth, cardHeight);
 
-        // 浅木色 / 胡桃木色内嵌细框
-        if (theme.innerFrame) {
+        if (isPhotoMode) {
+          try {
+            const bgImg = await loadImageFromDataUrl(bgPhotoDataUrl);
+            drawImageCover(ctx, bgImg, cardWidth, cardHeight);
+            const alpha = Math.max(0.35, Math.min(0.75, state.photoOverlay / 100));
+            ctx.fillStyle = `rgba(15, 15, 18, ${alpha.toFixed(2)})`;
+            ctx.fillRect(0, 0, cardWidth, cardHeight);
+          } catch (e) {
+            console.warn('导出照片背景失败，回退为纯色背景:', e);
+          }
+        } else if (themeObj.grain) {
+          // 浅木 / 胡桃主题的细腻木纹质感
+          ctx.save();
+          const lineCount = 48;
+          for (let i = 0; i < lineCount; i++) {
+            const baseX = (i / lineCount) * cardWidth;
+            ctx.beginPath();
+            for (let y = 0; y <= cardHeight; y += 40) {
+              const x = baseX + Math.sin(y * 0.004 + i * 1.3) * 8;
+              if (y === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = themeObj.grain === 'dark'
+              ? 'rgba(255, 235, 215, 0.025)'
+              : 'rgba(130, 96, 60, 0.032)';
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // 2. 内嵌装饰细框
+        if (themeObj.innerFrame) {
           const inset = preset.frameInset;
-          ctx.strokeStyle = theme.innerFrame;
+          ctx.strokeStyle = themeObj.innerFrame;
           ctx.lineWidth = 3;
           drawRoundedRectPath(ctx, inset, inset, cardWidth - inset * 2, cardHeight - inset * 2, 28);
           ctx.stroke();
         }
 
-        // 垂直居中排版正文区，内容较多时自动向顶部对齐以充分利用安全高度
+        // 3. 垂直居中排版正文区
         const remainingSpace = Math.max(0, maxBodyHeight - layout.totalBodyHeight);
         let cursorY = padTop + Math.round(remainingSpace * 0.42);
 
         // 装饰引号
         ctx.save();
-        ctx.fillStyle = theme.quoteMark;
-        ctx.globalAlpha = 0.26;
+        ctx.fillStyle = themeObj.quoteMark;
+        if (!isPhotoMode) {
+          ctx.globalAlpha = 0.42;
+        }
         ctx.font = `bold ${layout.quoteMarkSize}px Georgia, serif`;
         ctx.textBaseline = 'top';
         ctx.fillText('“', padX - 8, cursorY - Math.round(layout.quoteMarkSize * 0.16));
@@ -2224,8 +2677,17 @@
 
         cursorY += layout.quoteMarkSpace;
 
+        // 照片模式下添加柔和文字阴影提升对比度
+        if (isPhotoMode) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+          ctx.shadowBlur = 10;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 2;
+        }
+
         // 摘录正文
-        ctx.fillStyle = theme.text;
+        ctx.fillStyle = themeObj.text;
         ctx.font = `400 ${layout.quoteFontSize}px ${fontFamily}`;
         ctx.textBaseline = 'top';
         layout.quoteLines.forEach((line, idx) => {
@@ -2236,7 +2698,7 @@
         // 个人批注
         if (layout.noteLines.length > 0) {
           cursorY += layout.noteGapTop;
-          ctx.strokeStyle = theme.divider;
+          ctx.strokeStyle = themeObj.divider;
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.moveTo(padX, cursorY);
@@ -2244,17 +2706,17 @@
           ctx.stroke();
 
           cursorY += layout.noteGapInner;
-          ctx.fillStyle = theme.secondary;
+          ctx.fillStyle = themeObj.secondary;
           ctx.font = `400 ${layout.noteFontSize}px "Noto Sans SC", -apple-system, sans-serif`;
           layout.noteLines.forEach((line, idx) => {
             ctx.fillText(line, padX, cursorY + idx * layout.noteLineHeight);
           });
         }
 
-        // 底部书名与作者（带超长省略保护，避免左右文字重叠）
+        // 底部书名与作者
         if (hasFooter) {
           const footerY = cardHeight - padBottom - 28;
-          ctx.fillStyle = theme.muted;
+          ctx.fillStyle = themeObj.muted;
           ctx.font = '500 32px "Noto Sans SC", -apple-system, sans-serif';
           ctx.textBaseline = 'alphabetic';
 
@@ -2281,17 +2743,23 @@
           ctx.textAlign = 'left';
         }
 
+        if (isPhotoMode) {
+          ctx.restore();
+        }
+
         const dataUrl = canvas.toDataURL('image/png');
         els.exportedImage.src = dataUrl;
+        if (els.exportResultTitle) {
+          els.exportResultTitle.textContent = `卡片已生成（${preset.width} × ${preset.height}）`;
+        }
         els.exportResultSection.classList.remove('hidden');
         els.exportResultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-        // 桌面端顺便触发下载，移动端可直接在展示区长按保存到相册
         const isMobile = /iPhone|iPad|iPod|Android/i.test(ua);
         if (!isMobile) {
           try {
             const link = document.createElement('a');
-            const safeTitle = (state.source || '阅读摘录').replace(/[\\/:*?"<>|]/g, '_');
+            const safeTitle = (state.title || '阅读摘录').replace(/[\\/:*?"<>|]/g, '_');
             link.download = `${safeTitle}_${preset.key}_${Date.now()}.png`;
             link.href = dataUrl;
             link.click();
@@ -2389,19 +2857,58 @@
           });
         });
 
-        // 主题切换
+        // 8 款色系主题 + 照片背景按钮切换 (RC-102)
         els.themeBtns.forEach(btn => {
           btn.addEventListener('click', () => {
-            state.theme = btn.dataset.theme;
-            saveState();
-            renderPreview();
+            const chosen = btn.dataset.theme;
+            if (chosen === 'photo') {
+              if (bgPhotoDataUrl) {
+                if (state.theme !== 'photo' && THEMES[state.theme]) {
+                  state.prevTheme = state.theme;
+                }
+                state.theme = 'photo';
+                saveState();
+                renderPreview();
+              } else {
+                els.inputBgPhotoFile.click();
+              }
+              return;
+            }
+
+            if (THEMES[chosen]) {
+              state.theme = chosen;
+              state.prevTheme = chosen;
+              saveState();
+              renderPreview();
+            }
           });
+        });
+
+        // 照片背景文件选择、更换、移除与遮罩滑杆
+        els.inputBgPhotoFile.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) {
+            handleBackgroundPhotoPicked(file);
+          }
+        });
+
+        els.btnReplaceBgPhoto.addEventListener('click', () => {
+          els.inputBgPhotoFile.click();
+        });
+
+        els.btnRemoveBgPhoto.addEventListener('click', removeBackgroundPhoto);
+
+        els.inputPhotoOverlay.addEventListener('input', () => {
+          const val = Math.max(35, Math.min(75, Number(els.inputPhotoOverlay.value) || 55));
+          state.photoOverlay = val;
+          saveState();
+          renderPreview();
         });
 
         // 字体切换
         els.fontBtns.forEach(btn => {
           btn.addEventListener('click', () => {
-            state.font = btn.dataset.font;
+            state.fontFamily = btn.dataset.font;
             saveState();
             renderPreview();
           });
@@ -2410,7 +2917,7 @@
         // 字号切换
         els.sizeBtns.forEach(btn => {
           btn.addEventListener('click', () => {
-            state.size = btn.dataset.size;
+            state.fontSize = btn.dataset.size;
             saveState();
             renderPreview();
           });
@@ -2459,7 +2966,7 @@
         });
 
         els.inputSource.addEventListener('input', () => {
-          state.source = els.inputSource.value;
+          state.title = els.inputSource.value;
           saveState();
           renderPreview();
         });
@@ -2486,7 +2993,7 @@
           }
         });
 
-        // 统一「拍照 / 相册」按钮（Android 弹出底部子菜单；iOS 由系统原生文件选单直接处理）
+        // 统一「拍照 / 相册」按钮
         els.btnImagePickerUnified.addEventListener('click', () => {
           if (isAndroid) {
             openAndroidPickerSheet();
@@ -2522,6 +3029,8 @@
         els.btnCropConfirm.addEventListener('click', () => runOcrOnCroppedRegion(false));
 
         // 顶部功能按钮
+        els.btnNavEditor.addEventListener('click', closeLibraryView);
+
         els.btnForceRefresh.addEventListener('click', () => {
           showToast('正在拉取最新版本...');
           setTimeout(() => {
@@ -2553,7 +3062,7 @@
         els.btnClearAll.addEventListener('click', () => {
           state.quote = '';
           state.note = '';
-          state.source = '';
+          state.title = '';
           state.author = '';
           syncFormInputs();
           saveState();
@@ -2589,6 +3098,12 @@
           librarySearchQuery = '';
           els.inputLibrarySearch.value = '';
           els.btnClearLibrarySearch.classList.add('hidden');
+          pendingDeleteNoteId = null;
+          renderNotesLibrary();
+        });
+
+        els.selectLibraryBookFilter.addEventListener('change', () => {
+          librarySelectedBook = els.selectLibraryBookFilter.value;
           pendingDeleteNoteId = null;
           renderNotesLibrary();
         });
