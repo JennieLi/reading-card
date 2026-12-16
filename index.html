@@ -201,6 +201,13 @@
   <!-- 主内容区（卡片编辑视图） -->
   <main id="editorMainView" class="w-full max-w-xl px-4 space-y-4">
 
+    <!-- First-visit sample hint (RC-201), shown only with the sample card -->
+    <section id="onboardingHint" class="hidden rounded-2xl border border-amber-200/90 bg-amber-50 px-4 py-3">
+      <p class="text-xs leading-relaxed text-amber-950">This is a sample card. Try the sizes and themes below, then make it yours:</p>
+      <p class="mt-1 text-xs font-medium text-amber-950">1. Paste or photograph a passage &nbsp;→&nbsp; 2. Pick a style &nbsp;→&nbsp; 3. Save or share</p>
+      <button id="btnOnboardingOwnText" type="button" class="mt-2.5 px-3 py-1.5 text-xs font-medium text-white bg-[#2A201A] rounded-lg active:scale-95 transition">Use my own text</button>
+    </section>
+
     <!-- 实时卡片预览区 -->
     <section aria-label="卡片实时预览" id="previewStage" class="w-full">
       <div id="previewCard" data-preset="classic" class="relative w-full rounded-2xl p-6 sm:p-8 shadow-sm border border-stone-200/80 transition-all duration-200 bg-white text-[#1F1D1A] overflow-hidden">
@@ -905,6 +912,7 @@
       };
 
       let state = { ...DEFAULT_STATE };
+      let isSampleOnboarding = false;
       let bgPhotoDataUrl = null; // 内存与 localStorage(reading_card_bg_v1) 同步的背景图
       let toastTimer = null;
       let notesLibrary = [];
@@ -948,6 +956,8 @@
         previewFooter: document.getElementById('previewFooter'),
         previewSource: document.getElementById('previewSource'),
         previewAuthor: document.getElementById('previewAuthor'),
+        onboardingHint: document.getElementById('onboardingHint'),
+        btnOnboardingOwnText: document.getElementById('btnOnboardingOwnText'),
         previewCreditFooter: document.getElementById('previewCreditFooter'),
         toggleShowCredit: document.getElementById('toggleShowCredit'),
         inputQuote: document.getElementById('inputQuote'),
@@ -1263,6 +1273,11 @@
             }
 
             state = migrated;
+          } else if (notesLibrary.length === 0) {
+            // First visit (RC-201): show the sample card, but do not save it
+            // as a draft, so it can never overwrite real user content.
+            state = { ...DEFAULT_STATE, ...EXAMPLE_STATE };
+            isSampleOnboarding = true;
           }
         } catch (e) {
           console.warn('读取本地草稿失败:', e);
@@ -2086,6 +2101,9 @@
         if (els.toggleShowCredit) {
           els.toggleShowCredit.checked = Boolean(state.showCredit);
         }
+        if (els.onboardingHint) {
+          els.onboardingHint.classList.toggle('hidden', !isSampleOnboarding);
+        }
 
         els.presetBtns.forEach(btn => {
           btn.classList.toggle('active', btn.dataset.preset === preset.key);
@@ -2147,6 +2165,12 @@
           return;
         }
 
+        if (isSampleOnboarding) {
+          state.note = '';
+          state.title = '';
+          state.author = '';
+          isSampleOnboarding = false;
+        }
         state.quote = parsed.quote;
         if (parsed.note) state.note = parsed.note;
         if (parsed.title) state.title = parsed.title;
@@ -2440,6 +2464,12 @@
             const isPlaceholderOrExample = !currentTrimmed || currentTrimmed === EXAMPLE_STATE.quote;
             if (isPlaceholderOrExample) {
               state.quote = extracted;
+              if (isSampleOnboarding) {
+                state.note = '';
+                state.title = '';
+                state.author = '';
+                isSampleOnboarding = false;
+              }
             } else {
               state.quote = `${currentTrimmed}\n${extracted}`;
             }
@@ -2883,6 +2913,21 @@
       }
 
       function bindEvents() {
+        // First-visit sample: clear it and start with the user's own text (RC-201)
+        if (els.btnOnboardingOwnText) {
+          els.btnOnboardingOwnText.addEventListener('click', () => {
+            state.quote = '';
+            state.note = '';
+            state.title = '';
+            state.author = '';
+            isSampleOnboarding = false;
+            syncFormInputs();
+            saveState();
+            renderPreview();
+            els.inputQuote.focus();
+          });
+        }
+
         // Optional credit line toggle (RC-103)
         if (els.toggleShowCredit) {
           els.toggleShowCredit.addEventListener('change', (e) => {
@@ -2972,6 +3017,7 @@
 
         // 卡片预览区直接编辑同步
         els.previewQuote.addEventListener('input', () => {
+          isSampleOnboarding = false;
           state.quote = els.previewQuote.innerText || '';
           els.inputQuote.value = state.quote;
           saveState();
@@ -2990,6 +3036,9 @@
 
         // 表单输入同步
         els.inputQuote.addEventListener('input', () => {
+          if (els.inputQuote.value !== EXAMPLE_STATE.quote) {
+            isSampleOnboarding = false;
+          }
           state.quote = els.inputQuote.value;
           saveState();
           renderPreview();
