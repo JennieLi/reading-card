@@ -59,17 +59,31 @@
     .crop-handle {
       touch-action: none;
     }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center">
 
   <!-- 顶部极简导航栏 -->
-  <header class="w-full max-w-xl px-4 pt-5 pb-3 flex items-center justify-between gap-2">
+  <header class="w-full max-w-xl px-4 pt-5 pb-3 flex flex-wrap items-center justify-between gap-2">
     <div class="min-w-0">
       <h1 class="text-base font-semibold tracking-tight text-stone-900 truncate">阅读摘录卡片</h1>
       <p class="text-xs text-stone-500 mt-0.5 truncate">纯本地离线排版 · 高清导出</p>
     </div>
     <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btnOpenLibrary" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-amber-950 bg-amber-50 border border-amber-200/90 rounded-lg shadow-2xs active:scale-95 transition">
+        <svg class="w-3.5 h-3.5 text-amber-800" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+        </svg>
+        <span>笔记库</span>
+        <span id="libraryCountBadge" class="hidden px-1.5 py-0.2 text-[10px] rounded-full bg-amber-200/80 text-amber-950 font-semibold">0</span>
+      </button>
       <button id="btnForceRefresh" type="button" title="拉取最新更新版本" class="px-2.5 py-1.5 text-xs font-medium text-stone-600 bg-white border border-stone-200 rounded-lg shadow-2xs active:scale-95 transition">
         刷新
       </button>
@@ -85,8 +99,8 @@
     </div>
   </header>
 
-  <!-- 主内容区 -->
-  <main class="w-full max-w-xl px-4 space-y-4">
+  <!-- 主内容区（卡片编辑视图） -->
+  <main id="editorMainView" class="w-full max-w-xl px-4 space-y-4">
 
     <!-- 实时卡片预览区 -->
     <section aria-label="卡片实时预览" class="w-full">
@@ -247,13 +261,19 @@
       </div>
     </section>
 
-    <!-- 导出按钮 -->
-    <section class="pt-1">
-      <button id="btnExportPng" type="button" class="w-full py-3.5 px-4 rounded-xl bg-[#2A201A] text-white font-medium text-sm shadow-sm active:scale-[0.99] transition flex items-center justify-center gap-2">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+    <!-- 保存笔记库与导出图片按钮 -->
+    <section class="pt-1 grid grid-cols-2 gap-2.5">
+      <button id="btnSaveToLibrary" type="button" class="py-3.5 px-3 rounded-xl bg-white border border-stone-300 text-stone-800 font-medium text-sm shadow-2xs active:scale-[0.99] transition flex items-center justify-center gap-1.5">
+        <svg class="w-4 h-4 text-amber-800 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+        </svg>
+        <span>保存到笔记库</span>
+      </button>
+      <button id="btnExportPng" type="button" class="py-3.5 px-3 rounded-xl bg-[#2A201A] text-white font-medium text-sm shadow-sm active:scale-[0.99] transition flex items-center justify-center gap-1.5">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
         </svg>
-        <span>生成高清 PNG 卡片</span>
+        <span>生成高清 PNG</span>
       </button>
     </section>
 
@@ -274,6 +294,90 @@
     </section>
 
   </main>
+
+  <!-- 摘录汇总 / 笔记库视图 -->
+  <section id="libraryMainView" aria-label="阅读摘录笔记库" class="hidden w-full max-w-xl px-4 space-y-3.5">
+    <!-- 笔记库顶部标题与返回按钮 -->
+    <div class="bg-white rounded-2xl border border-stone-200/90 p-4 shadow-2xs space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-semibold text-stone-900">我的阅读笔记库</h2>
+            <span id="libraryTotalText" class="text-xs text-stone-500">共 0 条</span>
+          </div>
+          <p class="text-[11px] text-stone-400 mt-0.5">点击任意笔记可回填至卡片区继续编辑或制图</p>
+        </div>
+        <button id="btnCloseLibrary" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-white bg-[#2A201A] rounded-lg shadow-2xs active:scale-95 transition shrink-0">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+          <span>返回制卡</span>
+        </button>
+      </div>
+
+      <!-- 导出 Markdown 与 JSON 备份导入/导出工具栏 -->
+      <div class="pt-2.5 border-t border-stone-100 flex flex-wrap items-center gap-2">
+        <button id="btnExportMarkdown" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-stone-700 bg-stone-100 hover:bg-stone-200/70 rounded-lg transition active:scale-95">
+          <svg class="w-3.5 h-3.5 text-stone-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span>导出 Markdown</span>
+        </button>
+        <button id="btnExportJsonBackup" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-stone-700 bg-stone-100 hover:bg-stone-200/70 rounded-lg transition active:scale-95">
+          <svg class="w-3.5 h-3.5 text-stone-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>导出 JSON 备份</span>
+        </button>
+        <div class="relative inline-flex items-center">
+          <button id="btnImportJsonBackup" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-amber-900 bg-amber-50 border border-amber-200/80 rounded-lg transition active:scale-95">
+            <svg class="w-3.5 h-3.5 text-amber-800" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span>导入 JSON</span>
+          </button>
+          <input id="inputImportNotesJson" type="file" accept=".json,application/json" aria-label="导入 JSON 笔记备份" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+        </div>
+      </div>
+    </div>
+
+    <!-- 搜索、视图模式与按书名筛选 -->
+    <div class="bg-white rounded-2xl border border-stone-200/90 p-3.5 shadow-2xs space-y-2.5">
+      <div class="flex items-center gap-2">
+        <div class="relative flex-1 min-w-0">
+          <svg class="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z" />
+          </svg>
+          <input id="inputLibrarySearch" type="text" placeholder="搜索摘录、感想、书名或作者..." class="w-full rounded-xl border border-stone-200 bg-stone-50/70 pl-9 pr-8 py-2 text-sm text-stone-800 placeholder-stone-400 focus:bg-white focus:border-stone-400 focus:outline-none transition" />
+          <button id="btnClearLibrarySearch" type="button" aria-label="清空搜索" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-stone-200/80 text-stone-600 text-xs flex items-center justify-center">
+            ×
+          </button>
+        </div>
+
+        <!-- 列表模式切换：时间倒序 / 按书名分组 -->
+        <div class="inline-flex items-center p-0.5 rounded-xl bg-stone-100 border border-stone-200/80 shrink-0">
+          <button id="btnViewTimeline" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-[#2A201A] text-white transition">
+            时间流
+          </button>
+          <button id="btnViewGrouped" type="button" class="px-2.5 py-1.5 text-xs font-medium rounded-lg text-stone-600 transition">
+            按书分组
+          </button>
+        </div>
+      </div>
+
+      <!-- 书名筛选横滑标签栏 -->
+      <div id="libraryBookFilterBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5"></div>
+    </div>
+
+    <!-- 笔记卡片列表容器 -->
+    <div id="libraryNotesContainer" class="space-y-3"></div>
+
+    <!-- 空状态提示 -->
+    <div id="libraryEmptyState" class="hidden bg-white rounded-2xl border border-stone-200/90 p-8 text-center space-y-2">
+      <p id="libraryEmptyTitle" class="text-sm font-medium text-stone-700">笔记库还是空的</p>
+      <p id="libraryEmptyDesc" class="text-xs text-stone-400">在制卡页面输入摘录后，点击「保存到笔记库」即可沉淀在这里</p>
+    </div>
+  </section>
 
   <!-- Android 专属底部子菜单（点击「拍照 / 相册」后弹出两个子选项，保持主界面简洁统一） -->
   <div id="androidPickerSheet" class="hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/45 backdrop-blur-[1px]" style="padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));">
@@ -400,8 +504,9 @@
   <script>
     (function () {
       const STORAGE_KEY = 'reading_card_generator_v1';
-      const RECENT_BOOKS_KEY = 'reading_card_recent_books_v1';
+      const RECENT_BOOKS_KEY = 'reading_recent_books_v1';
       const OCR_LANG_KEY = 'reading_card_ocr_lang_v1';
+      const NOTES_STORAGE_KEY = 'readingNotes';
 
       const DEFAULT_STATE = {
         theme: 'white',
@@ -476,8 +581,32 @@
 
       let state = { ...DEFAULT_STATE };
       let toastTimer = null;
+      let notesLibrary = [];
+      let librarySearchQuery = '';
+      let librarySelectedBook = 'ALL';
+      let libraryGroupByBook = false;
+      let pendingDeleteNoteId = null;
 
       const els = {
+        editorMainView: document.getElementById('editorMainView'),
+        libraryMainView: document.getElementById('libraryMainView'),
+        btnOpenLibrary: document.getElementById('btnOpenLibrary'),
+        libraryCountBadge: document.getElementById('libraryCountBadge'),
+        btnCloseLibrary: document.getElementById('btnCloseLibrary'),
+        libraryTotalText: document.getElementById('libraryTotalText'),
+        btnExportMarkdown: document.getElementById('btnExportMarkdown'),
+        btnExportJsonBackup: document.getElementById('btnExportJsonBackup'),
+        inputImportNotesJson: document.getElementById('inputImportNotesJson'),
+        inputLibrarySearch: document.getElementById('inputLibrarySearch'),
+        btnClearLibrarySearch: document.getElementById('btnClearLibrarySearch'),
+        btnViewTimeline: document.getElementById('btnViewTimeline'),
+        btnViewGrouped: document.getElementById('btnViewGrouped'),
+        libraryBookFilterBar: document.getElementById('libraryBookFilterBar'),
+        libraryNotesContainer: document.getElementById('libraryNotesContainer'),
+        libraryEmptyState: document.getElementById('libraryEmptyState'),
+        libraryEmptyTitle: document.getElementById('libraryEmptyTitle'),
+        libraryEmptyDesc: document.getElementById('libraryEmptyDesc'),
+        btnSaveToLibrary: document.getElementById('btnSaveToLibrary'),
         previewCard: document.getElementById('previewCard'),
         previewInnerFrame: document.getElementById('previewInnerFrame'),
         previewQuoteMark: document.getElementById('previewQuoteMark'),
@@ -758,6 +887,531 @@
         } catch (e) {
           console.warn('保存本地草稿失败:', e);
         }
+      }
+
+      // ================= 笔记库数据读写与逻辑 =================
+      function normalizeNoteItem(raw, fallbackIdx) {
+        if (!raw || typeof raw !== 'object') return null;
+        const quote = String(raw.quote || '').trim();
+        if (!quote) return null;
+
+        let ts = Number(raw.createdAt);
+        if (!Number.isFinite(ts) || ts <= 0) {
+          const parsedDate = raw.createdAt ? Date.parse(raw.createdAt) : NaN;
+          ts = Number.isFinite(parsedDate) ? parsedDate : (Date.now() - (fallbackIdx || 0) * 1000);
+        }
+
+        const cleanSource = String(raw.source || '').trim().replace(/^[《「『]+|[》」』]+$/g, '');
+        return {
+          id: String(raw.id || `note_${ts}_${Math.random().toString(36).slice(2, 7)}`),
+          quote,
+          note: String(raw.note || '').trim(),
+          source: cleanSource,
+          author: String(raw.author || '').trim(),
+          createdAt: ts
+        };
+      }
+
+      function loadNotesLibrary() {
+        try {
+          const raw = localStorage.getItem(NOTES_STORAGE_KEY);
+          if (!raw) {
+            notesLibrary = [];
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.notes) ? parsed.notes : []);
+          notesLibrary = list
+            .map((item, idx) => normalizeNoteItem(item, idx))
+            .filter(Boolean)
+            .sort((a, b) => b.createdAt - a.createdAt);
+        } catch (e) {
+          console.warn('读取笔记库失败:', e);
+          notesLibrary = [];
+        }
+      }
+
+      function saveNotesLibrary() {
+        try {
+          notesLibrary.sort((a, b) => b.createdAt - a.createdAt);
+          localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notesLibrary));
+          updateLibraryCountBadge();
+        } catch (e) {
+          console.warn('保存笔记库失败:', e);
+          showToast('本地存储空间不足，保存失败');
+        }
+      }
+
+      function updateLibraryCountBadge() {
+        const count = notesLibrary.length;
+        if (count > 0) {
+          els.libraryCountBadge.textContent = String(count);
+          els.libraryCountBadge.classList.remove('hidden');
+        } else {
+          els.libraryCountBadge.classList.add('hidden');
+        }
+        if (els.libraryTotalText) {
+          els.libraryTotalText.textContent = `共 ${count} 条`;
+        }
+      }
+
+      function formatNoteDateTime(ts) {
+        const d = new Date(ts);
+        if (Number.isNaN(d.getTime())) return '';
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function saveCurrentCardToLibrary() {
+        const quote = (state.quote || '').trim();
+        if (!quote) {
+          showToast('请先输入或粘贴原文摘录');
+          els.inputQuote.focus();
+          return;
+        }
+
+        const cleanSource = (state.source || '').trim().replace(/^[《「『]+|[》」』]+$/g, '');
+        const cleanNote = (state.note || '').trim();
+        const cleanAuthor = (state.author || '').trim();
+
+        const newEntry = {
+          id: `note_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          quote,
+          note: cleanNote,
+          source: cleanSource,
+          author: cleanAuthor,
+          createdAt: Date.now()
+        };
+
+        notesLibrary.unshift(newEntry);
+        saveNotesLibrary();
+        recordRecentBook(cleanSource, cleanAuthor);
+        showToast('已保存到笔记库');
+      }
+
+      function openLibraryView() {
+        pendingDeleteNoteId = null;
+        loadNotesLibrary();
+        updateLibraryCountBadge();
+        els.editorMainView.classList.add('hidden');
+        els.libraryMainView.classList.remove('hidden');
+        renderNotesLibrary();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function closeLibraryView() {
+        pendingDeleteNoteId = null;
+        els.libraryMainView.classList.add('hidden');
+        els.editorMainView.classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function loadNoteIntoEditor(item) {
+        if (!item) return;
+        state.quote = item.quote || '';
+        state.note = item.note || '';
+        state.source = item.source || '';
+        state.author = item.author || '';
+        syncFormInputs();
+        saveState();
+        renderPreview();
+        closeLibraryView();
+        showToast('已回填到卡片编辑区');
+      }
+
+      function deleteNoteById(id) {
+        notesLibrary = notesLibrary.filter(item => item.id !== id);
+        if (pendingDeleteNoteId === id) {
+          pendingDeleteNoteId = null;
+        }
+        saveNotesLibrary();
+        renderNotesLibrary();
+        showToast('已删除该条笔记');
+      }
+
+      function renderLibraryBookFilters() {
+        const bookCounts = new Map();
+        let uncategorizedCount = 0;
+
+        notesLibrary.forEach(item => {
+          if (item.source) {
+            bookCounts.set(item.source, (bookCounts.get(item.source) || 0) + 1);
+          } else {
+            uncategorizedCount += 1;
+          }
+        });
+
+        // 若当前选中的书目已不存在（例如被删光），自动重置为 ALL
+        if (
+          librarySelectedBook !== 'ALL' &&
+          librarySelectedBook !== '__NONE__' &&
+          !bookCounts.has(librarySelectedBook)
+        ) {
+          librarySelectedBook = 'ALL';
+        }
+        if (librarySelectedBook === '__NONE__' && uncategorizedCount === 0) {
+          librarySelectedBook = 'ALL';
+        }
+
+        els.libraryBookFilterBar.innerHTML = '';
+
+        const pills = [{ key: 'ALL', label: `全部 (${notesLibrary.length})` }];
+        bookCounts.forEach((cnt, bookName) => {
+          pills.push({ key: bookName, label: `《${bookName}》 ${cnt}` });
+        });
+        if (uncategorizedCount > 0) {
+          pills.push({ key: '__NONE__', label: `未填书名 (${uncategorizedCount})` });
+        }
+
+        pills.forEach(p => {
+          const isActive = librarySelectedBook === p.key;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = isActive
+            ? 'shrink-0 px-2.5 py-1 text-xs font-medium rounded-lg bg-[#2A201A] text-white transition'
+            : 'shrink-0 px-2.5 py-1 text-xs font-medium rounded-lg bg-stone-100 text-stone-600 hover:bg-stone-200/70 transition';
+          btn.textContent = p.label;
+          btn.addEventListener('click', () => {
+            librarySelectedBook = p.key;
+            pendingDeleteNoteId = null;
+            renderNotesLibrary();
+          });
+          els.libraryBookFilterBar.appendChild(btn);
+        });
+      }
+
+      function createSingleNoteCardElement(item) {
+        const card = document.createElement('article');
+        card.className = 'bg-white rounded-2xl border border-stone-200/90 p-4 shadow-2xs space-y-2.5 transition hover:border-stone-300';
+
+        // 可点击回填的主体区域
+        const clickableBody = document.createElement('div');
+        clickableBody.className = 'cursor-pointer space-y-2.5';
+        clickableBody.title = '点击回填到卡片编辑区';
+        clickableBody.addEventListener('click', () => {
+          loadNoteIntoEditor(item);
+        });
+
+        const quoteEl = document.createElement('p');
+        quoteEl.className = 'font-card-serif text-[15px] leading-[1.75] text-stone-800 whitespace-pre-wrap break-words';
+        quoteEl.textContent = item.quote;
+        clickableBody.appendChild(quoteEl);
+
+        if (item.note) {
+          const noteWrap = document.createElement('div');
+          noteWrap.className = 'rounded-xl bg-[#F7F6F2] border border-stone-200/60 px-3 py-2 text-xs leading-relaxed text-stone-600 whitespace-pre-wrap break-words';
+          noteWrap.textContent = item.note;
+          clickableBody.appendChild(noteWrap);
+        }
+
+        card.appendChild(clickableBody);
+
+        // 底部元信息与操作按钮栏
+        const footer = document.createElement('div');
+        footer.className = 'pt-2 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500';
+
+        const metaLeft = document.createElement('div');
+        metaLeft.className = 'min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5';
+
+        const sourceParts = [];
+        if (item.source) sourceParts.push(`《${item.source}》`);
+        if (item.author) sourceParts.push(item.author);
+
+        if (sourceParts.length > 0) {
+          const sourceSpan = document.createElement('span');
+          sourceSpan.className = 'font-medium text-stone-700 truncate max-w-[200px]';
+          sourceSpan.textContent = sourceParts.join(' · ');
+          metaLeft.appendChild(sourceSpan);
+        }
+
+        const dateSpan = document.createElement('span');
+        dateSpan.className = 'text-stone-400';
+        dateSpan.textContent = formatNoteDateTime(item.createdAt);
+        metaLeft.appendChild(dateSpan);
+
+        footer.appendChild(metaLeft);
+
+        // 右侧操作按钮区（回填 + 无需 window.confirm 的两步内联删除确认）
+        const actionsRight = document.createElement('div');
+        actionsRight.className = 'flex items-center gap-1.5 shrink-0';
+
+        if (pendingDeleteNoteId === item.id) {
+          const confirmBtn = document.createElement('button');
+          confirmBtn.type = 'button';
+          confirmBtn.className = 'px-2 py-1 rounded-md bg-red-600 text-white font-medium active:scale-95 transition';
+          confirmBtn.textContent = '确认删除';
+          confirmBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteNoteById(item.id);
+          });
+
+          const cancelBtn = document.createElement('button');
+          cancelBtn.type = 'button';
+          cancelBtn.className = 'px-2 py-1 rounded-md bg-stone-100 text-stone-600 active:scale-95 transition';
+          cancelBtn.textContent = '取消';
+          cancelBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            pendingDeleteNoteId = null;
+            renderNotesLibrary();
+          });
+
+          actionsRight.appendChild(confirmBtn);
+          actionsRight.appendChild(cancelBtn);
+        } else {
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'px-2 py-1 rounded-md bg-stone-100 text-stone-700 hover:bg-stone-200/70 transition';
+          editBtn.textContent = '制卡';
+          editBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            loadNoteIntoEditor(item);
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'px-2 py-1 rounded-md text-stone-400 hover:text-red-600 hover:bg-red-50 transition';
+          delBtn.textContent = '删除';
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            pendingDeleteNoteId = item.id;
+            renderNotesLibrary();
+          });
+
+          actionsRight.appendChild(editBtn);
+          actionsRight.appendChild(delBtn);
+        }
+
+        footer.appendChild(actionsRight);
+        card.appendChild(footer);
+
+        return card;
+      }
+
+      function renderNotesLibrary() {
+        updateLibraryCountBadge();
+        renderLibraryBookFilters();
+
+        // 更新视图切换按钮样式
+        if (libraryGroupByBook) {
+          els.btnViewGrouped.className = 'px-2.5 py-1.5 text-xs font-medium rounded-lg bg-[#2A201A] text-white transition';
+          els.btnViewTimeline.className = 'px-2.5 py-1.5 text-xs font-medium rounded-lg text-stone-600 transition';
+        } else {
+          els.btnViewTimeline.className = 'px-2.5 py-1.5 text-xs font-medium rounded-lg bg-[#2A201A] text-white transition';
+          els.btnViewGrouped.className = 'px-2.5 py-1.5 text-xs font-medium rounded-lg text-stone-600 transition';
+        }
+
+        const kw = librarySearchQuery.trim().toLowerCase();
+        const filtered = notesLibrary.filter(item => {
+          if (librarySelectedBook === '__NONE__' && item.source) return false;
+          if (librarySelectedBook !== 'ALL' && librarySelectedBook !== '__NONE__' && item.source !== librarySelectedBook) {
+            return false;
+          }
+          if (!kw) return true;
+          return (
+            item.quote.toLowerCase().includes(kw) ||
+            item.note.toLowerCase().includes(kw) ||
+            item.source.toLowerCase().includes(kw) ||
+            item.author.toLowerCase().includes(kw)
+          );
+        });
+
+        els.libraryNotesContainer.innerHTML = '';
+
+        if (filtered.length === 0) {
+          els.libraryEmptyState.classList.remove('hidden');
+          if (notesLibrary.length === 0) {
+            els.libraryEmptyTitle.textContent = '笔记库还是空的';
+            els.libraryEmptyDesc.textContent = '在制卡页面输入摘录后，点击「保存到笔记库」即可沉淀在这里';
+          } else {
+            els.libraryEmptyTitle.textContent = '没有找到匹配的笔记';
+            els.libraryEmptyDesc.textContent = '试试更换搜索关键词，或切换上方的书目筛选条件';
+          }
+          return;
+        }
+
+        els.libraryEmptyState.classList.add('hidden');
+
+        if (!libraryGroupByBook) {
+          filtered.forEach(item => {
+            els.libraryNotesContainer.appendChild(createSingleNoteCardElement(item));
+          });
+        } else {
+          // 按书名分组展示（每组内部保持时间倒序，分组按最新一条笔记时间排列）
+          const groups = new Map();
+          filtered.forEach(item => {
+            const groupKey = item.source ? `《${item.source}》` : '未分类书目';
+            if (!groups.has(groupKey)) groups.set(groupKey, []);
+            groups.get(groupKey).push(item);
+          });
+
+          groups.forEach((items, groupTitle) => {
+            const groupSection = document.createElement('div');
+            groupSection.className = 'space-y-2.5 pt-1';
+
+            const groupHeader = document.createElement('div');
+            groupHeader.className = 'px-1 flex items-center justify-between text-xs';
+
+            const titleSpan = document.createElement('span');
+            titleSpan.className = 'font-semibold text-stone-800';
+            titleSpan.textContent = groupTitle;
+
+            const countSpan = document.createElement('span');
+            countSpan.className = 'text-stone-400';
+            countSpan.textContent = `${items.length} 条`;
+
+            groupHeader.appendChild(titleSpan);
+            groupHeader.appendChild(countSpan);
+            groupSection.appendChild(groupHeader);
+
+            items.forEach(item => {
+              groupSection.appendChild(createSingleNoteCardElement(item));
+            });
+
+            els.libraryNotesContainer.appendChild(groupSection);
+          });
+        }
+      }
+
+      function triggerTextFileDownload(content, filename, mimeType) {
+        try {
+          const blob = new Blob([content], { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          return true;
+        } catch (e) {
+          console.error('文件导出失败:', e);
+          return false;
+        }
+      }
+
+      function getTodayDateSlug() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      }
+
+      function exportNotesAsMarkdown() {
+        if (notesLibrary.length === 0) {
+          showToast('笔记库为空，暂无可导出内容');
+          return;
+        }
+
+        const lines = [
+          '# 阅读摘录笔记库',
+          '',
+          `导出时间：${formatNoteDateTime(Date.now())} · 共 ${notesLibrary.length} 条摘录`,
+          '',
+          '---',
+          ''
+        ];
+
+        notesLibrary.forEach(item => {
+          const headerParts = [];
+          if (item.source) headerParts.push(`《${item.source}》`);
+          if (item.author) headerParts.push(item.author);
+          const heading = headerParts.length > 0 ? headerParts.join(' · ') : '摘录笔记';
+
+          lines.push(`### ${heading}`);
+          item.quote.split('\n').forEach(qLine => {
+            lines.push(`> ${qLine}`);
+          });
+          lines.push('');
+
+          if (item.note) {
+            lines.push(`**感想：** ${item.note}`);
+            lines.push('');
+          }
+
+          lines.push(`*日期：${formatNoteDateTime(item.createdAt)}*`);
+          lines.push('');
+          lines.push('---');
+          lines.push('');
+        });
+
+        const ok = triggerTextFileDownload(
+          lines.join('\n'),
+          `阅读笔记库_${getTodayDateSlug()}.md`,
+          'text/markdown;charset=utf-8'
+        );
+        showToast(ok ? '已导出 Markdown 文件' : '导出失败，请重试');
+      }
+
+      function exportNotesAsJson() {
+        if (notesLibrary.length === 0) {
+          showToast('笔记库为空，暂无可备份内容');
+          return;
+        }
+
+        const payload = {
+          app: 'reading-card-generator',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          notes: notesLibrary
+        };
+
+        const ok = triggerTextFileDownload(
+          JSON.stringify(payload, null, 2),
+          `阅读笔记备份_${getTodayDateSlug()}.json`,
+          'application/json;charset=utf-8'
+        );
+        showToast(ok ? '已导出 JSON 备份文件' : '导出失败，请重试');
+      }
+
+      function importNotesFromJsonFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ''));
+            const rawList = Array.isArray(parsed)
+              ? parsed
+              : (parsed && Array.isArray(parsed.notes) ? parsed.notes : null);
+
+            if (!rawList) {
+              showToast('备份文件格式不正确');
+              return;
+            }
+
+            const existingIds = new Set(notesLibrary.map(n => n.id));
+            const existingSignatures = new Set(
+              notesLibrary.map(n => `${n.quote}__${n.source}__${n.createdAt}`)
+            );
+
+            let importedCount = 0;
+            rawList.forEach((rawItem, idx) => {
+              const normalized = normalizeNoteItem(rawItem, idx);
+              if (!normalized) return;
+              const sig = `${normalized.quote}__${normalized.source}__${normalized.createdAt}`;
+              if (existingIds.has(normalized.id) || existingSignatures.has(sig)) {
+                return;
+              }
+              existingIds.add(normalized.id);
+              existingSignatures.add(sig);
+              notesLibrary.push(normalized);
+              importedCount += 1;
+            });
+
+            saveNotesLibrary();
+            renderNotesLibrary();
+            showToast(importedCount > 0 ? `成功导入 ${importedCount} 条笔记` : '未发现新增笔记（已自动去重）');
+          } catch (err) {
+            console.error(err);
+            showToast('JSON 文件解析失败，请检查文件');
+          } finally {
+            els.inputImportNotesJson.value = '';
+          }
+        };
+        reader.onerror = () => {
+          els.inputImportNotesJson.value = '';
+          showToast('读取备份文件失败');
+        };
+        reader.readAsText(file, 'utf-8');
       }
 
       function getRecentBooks() {
@@ -1705,11 +2359,51 @@
           els.exportResultSection.classList.add('hidden');
         });
 
+        // 笔记库交互绑定
+        els.btnSaveToLibrary.addEventListener('click', saveCurrentCardToLibrary);
+        els.btnOpenLibrary.addEventListener('click', openLibraryView);
+        els.btnCloseLibrary.addEventListener('click', closeLibraryView);
+        els.btnExportMarkdown.addEventListener('click', exportNotesAsMarkdown);
+        els.btnExportJsonBackup.addEventListener('click', exportNotesAsJson);
+        els.inputImportNotesJson.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) importNotesFromJsonFile(file);
+        });
+
+        els.inputLibrarySearch.addEventListener('input', () => {
+          librarySearchQuery = els.inputLibrarySearch.value;
+          els.btnClearLibrarySearch.classList.toggle('hidden', !librarySearchQuery);
+          pendingDeleteNoteId = null;
+          renderNotesLibrary();
+        });
+
+        els.btnClearLibrarySearch.addEventListener('click', () => {
+          librarySearchQuery = '';
+          els.inputLibrarySearch.value = '';
+          els.btnClearLibrarySearch.classList.add('hidden');
+          pendingDeleteNoteId = null;
+          renderNotesLibrary();
+        });
+
+        els.btnViewTimeline.addEventListener('click', () => {
+          libraryGroupByBook = false;
+          pendingDeleteNoteId = null;
+          renderNotesLibrary();
+        });
+
+        els.btnViewGrouped.addEventListener('click', () => {
+          libraryGroupByBook = true;
+          pendingDeleteNoteId = null;
+          renderNotesLibrary();
+        });
+
         bindCropDragEvents();
       }
 
       initPlatformImageButton();
       initPwaSupport();
+      loadNotesLibrary();
+      updateLibraryCountBadge();
       loadState();
       updateOcrLangUI();
       syncFormInputs();
